@@ -214,6 +214,120 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("Small numbers: 2 tasks and 2 attempts per task confirm only large "
                       "differences.", meta["limits"])
 
+    def archive(self, folder, name, tasks=TASKS, **run_changes):
+        """An archived run folder/runs/<job>/ with records.jsonl and run.json (report.py archive)."""
+        path = os.path.join(folder, "runs", name)
+        os.makedirs(path)
+        with open(os.path.join(path, "records.jsonl"), "w") as handle:
+            for t in tasks:
+                handle.write(json.dumps(rec(name, t)) + "\n")
+        arm, rnd = summary.JOB.fullmatch(name).groups()
+        run = {"job": name, "arm": arm, "round": int(rnd), "list": "test-v1",
+               "model": "claude-sonnet-5-5", "cli": "2.1.327", "plugin_version": "0.3.0",
+               "commit": "6b4c4cf", "fleet_version": "6b4c4cf" if arm == "fleet" else None,
+               "budget": 2.5, "started": "2026-12-02", "archived": "2026-12-02",
+               "trials": len(tasks), "reruns": {}, "pruned": []}
+        run.update(run_changes)
+        with open(os.path.join(path, "run.json"), "w") as handle:
+            json.dump(run, handle)
+        return path
+
+    def archived(self, name, *rounds):
+        folder = os.path.join(self.root, name)
+        for rnd in rounds:
+            for arm in summary.ARMS:
+                self.archive(folder, f"cmp1-{arm}-r{rnd}")
+        return folder
+
+    def test_archived_rounds(self):
+        self.out = self.archived("res", 1, 12)
+        self.archive(self.out, "cmp1-plain-r3", commit="abcdef0")
+        self.assertEqual(self.run_main(out=self.out), 0)
+        meta = self.meta()
+        self.assertEqual(meta["rounds_completed"], [1, 12])
+        self.assertEqual(meta["plugin_version"], "0.3.0")
+        self.assertEqual(meta["commits"], ["6b4c4cf", "abcdef0"])
+        self.assertEqual(len(self.read("records.jsonl").splitlines()), 10)
+        self.assertIn("Complete rounds: 2 (1, 12)", self.read("summary.md"))
+        # a later run lands: rerunning replaces the three outputs, no temp file stays
+        self.archive(self.out, "cmp1-fleet-r3", commit="abcdef0")
+        self.assertEqual(self.run_main(out=self.out), 0)
+        self.assertEqual(self.meta()["rounds_completed"], [1, 3, 12])
+        self.assertEqual(len(self.read("records.jsonl").splitlines()), 12)
+        self.assertEqual(set(os.listdir(self.out)), summary.RESULT_ENTRIES)
+        for bad in ("cmp1-plain-r0", "cmp1-plain-r01", "cmp1-plain-r100"):
+            self.assertIsNone(summary.JOB.fullmatch(bad), bad)
+
+    def test_archived_refusals(self):
+        def refused(folder):
+            before = sorted(os.listdir(folder)) if os.path.isdir(folder) else None
+            self.assertEqual(self.run_main(out=folder), 2, folder)
+            if before is not None:
+                self.assertEqual(sorted(os.listdir(folder)), before, folder)
+
+        stray = self.archived("stray", 1)
+        open(os.path.join(stray, "notes.txt"), "w").close()
+        refused(stray)
+        temp = self.archived("temp", 1)
+        open(os.path.join(temp, ".meta.json.0123456789abcdef.tmp"), "w").close()
+        refused(temp)
+        linked = self.archived("linked", 1)
+        os.symlink(self.archive(self.root, "cmp1-plain-r2"),
+                   os.path.join(linked, "runs", "cmp1-plain-r2"))
+        refused(linked)
+        runs_link = os.path.join(self.root, "runs-link")
+        os.makedirs(runs_link)
+        os.symlink(os.path.join(self.archived("real", 1), "runs"), os.path.join(runs_link, "runs"))
+        refused(runs_link)
+        mixed = self.archived("mixed", 1)
+        self.archive(mixed, "cmp1-plain-r2", plugin_version="0.4.0")
+        refused(mixed)
+        wrong_list = self.archived("wrong-list", 1)
+        self.archive(wrong_list, "cmp1-plain-r2", list="other-v1")
+        refused(wrong_list)
+        wrong_job = self.archived("wrong-job", 1)
+        self.archive(wrong_job, "cmp1-plain-r2", job="cmp1-plain-r1")
+        refused(wrong_job)
+        bad_commit = self.archived("bad-commit", 1)
+        self.archive(bad_commit, "cmp1-plain-r2", commit="../evil")
+        refused(bad_commit)
+        no_run = self.archived("no-run", 1)
+        os.unlink(os.path.join(no_run, "runs", "cmp1-plain-r1", "run.json"))
+        refused(no_run)
+        other = self.archived("other", 1)
+        os.makedirs(os.path.join(other, "runs", "cmp1-other-r1"))
+        refused(other)
+        refused(os.path.join(self.root, "missing"))
+        empty = os.path.join(self.root, "empty")
+        os.makedirs(os.path.join(empty, "runs"))
+        refused(empty)
+        dir_target = self.archived("dir-target", 1)
+        os.makedirs(os.path.join(dir_target, "summary.md"))
+        refused(dir_target)
+        link_target = self.archived("link-target", 1)
+        os.symlink(os.path.join(self.root, "list.json"), os.path.join(link_target, "meta.json"))
+        refused(link_target)
+        os.symlink(self.archived("target", 1), os.path.join(self.root, "via"))
+        refused(os.path.join(self.root, "via"))
+
+    def test_month_limit(self):
+        self.assertEqual(self.run_main(*self.round_jobs(1)), 0)
+        self.assertIn(summary.LIMITS[0], self.meta()["limits"])
+        self.assertFalse({"plugin_version", "commits"} & set(self.meta()))
+        with open(self.list, "w") as handle:
+            json.dump({"version": "test-v1", "tasks": TASKS, "month": "2026-03 to 2026-05"},
+                      handle)
+        self.out = self.archived("res", 1)
+        self.assertEqual(self.run_main(out=self.out), 0)
+        text = ("Not fresh: the tasks were created in 2026-03 to 2026-05 and the models' "
+                "training cutoff is June 2026, so the models may have seen the fixes.")
+        self.assertEqual(self.meta()["limits"][0], text)
+        self.assertIn(text, self.read("summary.md"))
+        self.assertNotIn("2026-05-12", self.read("summary.md"))
+        with open(self.list, "w") as handle:
+            json.dump({"version": "test-v1", "tasks": TASKS, "month": "May\n- injected"}, handle)
+        self.assertEqual(self.run_main(out=self.out), 2)
+
     def test_no_verdict_words(self):
         jobs = self.round_jobs(1, (1, 0), (0, 1)) + self.round_jobs(2, (1, 1), (1, 0))
         self.assertEqual(self.run_main(*jobs), 0)
