@@ -6,3 +6,4 @@
 eval/.venv/
 eval/.runs/
 __pycache__/
+eval/plugin-evals/results/

@@ -91,6 +91,7 @@ Dispatched as `conclave:<name>`.
 | `/conclave:implement` | Run a task plan-first, from understanding through an approval gate to implementation and verification. | `scout`, `plan-verifier`, `security-reviewer` (security work, per the orchestration guidance), `dependency-analyzer`, `mech-executor`, `executor`, `security-executor`, `verifier` |
 | `/conclave:small-change` | Apply one small, already-known change with one executor; main verifies, and a verifier runs only on request. | `scout`, `mech-executor` or `executor`, `verifier` on request |
 | `/conclave:investigate` | Turn a stack trace, bug report or failing test into a diagnostic report with a root cause and a proposed fix. | `diagnostician` |
+| `/conclave:writing` | Writing rules for reports, replies, questions, commits, PRs and docs a human reads; loaded by the agent itself before it writes for you, or run by hand. | none |
 
 ### Guidance
 
@@ -98,7 +99,7 @@ Dispatched as `conclave:<name>`.
 
 ### Hooks
 
-A SessionStart hook tells the main session to read the orchestration guidance before dispatching agents, states that roles are dispatched as `conclave:<role>`, and injects the Thinking system. A SubagentStart hook injects the Thinking system into `conclave:*` agents, because session-start context does not reach subagents.
+A SessionStart hook tells the main session to read the orchestration guidance before dispatching agents, states that roles are dispatched as `conclave:<role>`, tells it to load the writing skill before writing for the human, and injects the Thinking system. A SubagentStart hook injects the Thinking system into `conclave:*` agents, because session-start context does not reach subagents.
 
 ## Requirements
 
@@ -126,13 +127,14 @@ Then install the plugin:
 
 ## Use
 
-The skills are invoked explicitly.
+The workflow skills are invoked explicitly. `writing` loads itself before the agent writes for you; `/conclave:writing` runs it by hand.
 
 ```text
 /conclave:brainstorm <idea>
 /conclave:implement <task | file path | URL>
 /conclave:small-change <change description>
 /conclave:investigate <stack trace | bug description | issue URL>
+/conclave:writing
 ```
 
 ## Develop
@@ -143,7 +145,12 @@ claude --plugin-dir .
 
 # validate the manifests and components
 claude plugin validate .
+
+# measure how often the writing skill triggers (cases in eval/plugin-evals/)
+claude plugin eval . --ablation none --model claude-sonnet-5-5 -j 4 --max-cost-usd 15 --threshold 0 --no-publish
 ```
+
+`eval/plugin-evals/` holds the plugin's trigger-eval cases; `eval/` otherwise holds the container trials. The eval refuses a plugin tree that contains hard links; uv builds `eval/.venv` from hard links by default, so create it with `UV_LINK_MODE=copy` (or plain `python3 -m venv`).
 
 After editing files, `/reload-plugins` inside the session picks up the changes.
 
