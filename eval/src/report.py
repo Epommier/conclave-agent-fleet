@@ -2,6 +2,11 @@
 
 Usage: python3 -I -B eval/src/report.py <scan|records|summary> <job-dir> <token-file>
            [<job> <arm> <budget>]
+       python3 -I -B eval/src/report.py prune <job-dir> <token-file> <meta.json>
+       python3 -I -B eval/src/report.py complete <job-dir> <token-file> <tasks-dir>
+       python3 -I -B eval/src/report.py config <job-dir> <token-file> <meta.json>
+           <agent-import-path> <model> <plugin-src|->
+       python3 -I -B eval/src/report.py archive <job-dir> <token-file> <meta.json>
 
 The token file must be a regular file (no symlink, FIFO or device), owned by the current user,
 mode 600, with one link, holding one line: sk-ant-oat followed by A-Z a-z 0-9 _ - only. The
@@ -14,16 +19,27 @@ Modes:
   records  writes <job-dir>/records.jsonl, one numeric record per trial (needs <job> <arm>
            <budget>). Exit 0 written, 3 not written (token-like text in a record), 1 any other
            failure.
+  prune    deletes the trials cut by a limit or a cancel (fixed labels, see interrupted()) and
+           records.jsonl, after confinement checks; at most 3 reruns per task (meta `reruns`).
+           Rewrites the meta file (reruns, pruned). Exit 0 done, 4 unsafe state or refused.
+  complete counts one finished trial per task folder of <tasks-dir>. Exit 0 complete,
+           5 incomplete (missing, interrupted or duplicate trials), 4 unsafe state.
+  config   read-only: the job's saved config.json against the meta file and argv (the trial
+           settings `harbor job resume` replays). Exit 0 matches, 2 refused.
+  archive  copies records.jsonl and writes run.json under eval/results/<list>/<folder>/runs/<job>.
+           Exit 0 written, 2 destination exists, 3 token-like text, 4 any other failure.
   summary  (any other mode word) prints a sanitised summary of each trial. Exit 0.
-Every mode exits 1 when the token file is refused.
+Every mode exits 1 when the token file is refused; the four modes above exit 2 on wrong arguments.
 """
-import json, math, os, re, stat, sys, tomllib, unicodedata
-from datetime import datetime
+import hashlib, json, math, os, re, secrets, shutil, stat, sys, tomllib, unicodedata
+from datetime import datetime, timezone
 
 sys.path.append(os.path.dirname(os.path.realpath(__file__)))
 import fixed_lists
 
 MAX_READ = 50 * 1024 * 1024
+# The repository: from this file's own location only (eval/src/report.py), never from env or argv.
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 DROP = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 NOTICE = "are ignored because the effective network policy is public"
 
@@ -52,7 +68,12 @@ def flag(value):
 
 
 def read(path):
-    """A regular file under 50 MB, without following symlinks or blocking; else None."""
+    data = raw(path)
+    return None if data is None else data.decode("utf-8", "replace")
+
+
+def raw(path):
+    """A regular file under 50 MB as bytes, without following symlinks or blocking; else None."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     except OSError:
@@ -62,7 +83,7 @@ def read(path):
         if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_READ:
             return None
         with os.fdopen(os.dup(fd), "rb") as handle:
-            return handle.read(MAX_READ).decode("utf-8", "replace")
+            return handle.read(MAX_READ)
     finally:
         os.close(fd)
 
@@ -152,7 +173,7 @@ def error_kinds(event):
         words.append(event.get("result"))
     text = " ".join(w for w in words if isinstance(w, str)).lower()
     status = event.get("error_status")
-    rate = status == 429 or any(s in text for s in ("rate_limit", "rate limit", "usage limit"))
+    rate = status == 429 or any(s in text for s in ("rate_limit", "rate limit", "usage limit", "hit your limit"))
     auth = status in (401, 403) or any(
         s in text for s in ("authentication", "invalid api key", "/login", "oauth"))
     return rate, auth
@@ -280,6 +301,7 @@ def summary_of(trial):
 # Records: numbers, booleans, null, and strings from these fixed lists or strict patterns only.
 EXCEPTIONS, SUBAGENTS = fixed_lists.EXCEPTIONS, fixed_lists.SUBAGENTS
 MODELS, NAME = fixed_lists.MODELS, fixed_lists.NAME
+ROUND = re.compile(r"[A-Za-z0-9._-]*-r([1-9][0-9]?)")
 USAGE_KEYS = {"inputTokens": "input", "outputTokens": "output",
               "cacheReadInputTokens": "cache_read", "cacheCreationInputTokens": "cache_creation"}
 RUNNER_KEYS = {"n_input_tokens": "input", "n_cache_tokens": "cache", "n_output_tokens": "output"}
@@ -380,7 +402,7 @@ def record_of(trial, job, arm, cap):
     n = lambda value: count(value, 10**6) if host_ok else None
     return {
         "job": name(job), "arm": arm if arm in fixed_lists.ARMS else None,
-        "round": int(m.group(1)) if (m := re.fullmatch(r"[A-Za-z0-9._-]*-r([1-9])", job)) else None,
+        "round": int(m.group(1)) if (m := ROUND.fullmatch(job)) else None,
         "task": name(path.rstrip("/").rsplit("/", 1)[-1] if isinstance(path, str) else None),
         "trial": name(trial),
         "reward": int(reward) if isinstance(reward, (int, float)) and not isinstance(reward, bool)
@@ -429,6 +451,327 @@ def write_records(job, arm, cap):
     return 0
 
 
+# Resume and archive: prune, complete, config, archive. Messages are fixed text (no container text).
+class Stop(Exception):
+    """A refusal: Stop(exit code, fixed message)."""
+
+
+LIMIT_LABELS = {"CancelledError": "cancelled", "ApiUsageLimitError": "usage-limit",
+                "ApiRateLimitError": "rate-limit"}
+LABELS = ("no-result", "unfinished", *LIMIT_LABELS.values(), "limit-text")
+MAX_RERUNS = 3
+FILTER = re.compile(r"[A-Za-z0-9_.*?-]+")  # run_arm.sh's -i pattern
+BUDGET = re.compile(r"[0-9]+(\.[0-9]+)?")  # run_arm.sh's BUDGET pattern
+SHA256 = re.compile(r"[0-9a-f]{64}")
+# started/archived: one fixed form, UTC to the second (date -u +%Y-%m-%dT%H:%M:%SZ).
+STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+RUN_KEYS = ("job", "arm", "round", "list", "model", "cli", "plugin_version", "commit",
+            "fleet_version", "budget", "started", "archived", "trials", "reruns", "pruned")
+
+
+def interrupted(trial):
+    """A fixed label when the trial was cut (limit, cancel, no result), else None.
+    The agent can forge its own log, so the limit text counts only with the host-side exception."""
+    tdir = os.path.join(job_dir, trial)
+    result = load_json(os.path.join(tdir, "result.json"))
+    if result is None:
+        return "no-result"
+    if not result.get("finished_at"):
+        return "unfinished"
+    exc = dig(result, "exception_info", "exception_type")
+    if isinstance(exc, str) and exc in LIMIT_LABELS:
+        return LIMIT_LABELS[exc]
+    host = os.path.join(tdir, "agent-host")
+    if exc != "NonZeroAgentExitCodeError" or not os.path.isdir(host) or os.path.islink(host):
+        return None
+    evs = events(read(os.path.join(host, "claude-code.txt")))
+    final = next((e for e in reversed(evs) if e.get("type") == "result"), None)
+    return "limit-text" if final and final.get("is_error") is True and error_kinds(final)[0] else None
+
+
+def real_dir(path):
+    try:
+        return stat.S_ISDIR(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def budget_of(value):
+    if isinstance(value, str) and BUDGET.fullmatch(value):
+        value = float(value)
+    ok = (isinstance(value, (int, float)) and not isinstance(value, bool)
+          and math.isfinite(value) and value > 0)
+    return float(value) if ok else None
+
+
+def stamp(value):
+    try:
+        return isinstance(value, str) and bool(STAMP.fullmatch(value)) \
+            and bool(datetime.strptime(value, STAMP_FORMAT))
+    except ValueError:
+        return False
+
+
+def job_name():
+    return os.path.basename(os.path.normpath(job_dir))
+
+
+def meta_of(path, code):
+    """The run's meta file (written by run_arm.sh), every field checked; refused with `code`."""
+    meta = load_json(path)
+    if meta is None:
+        raise Stop(code, "meta file unreadable or not a JSON object")
+    g, job = meta.get, job_name()
+    m = ROUND.fullmatch(job)
+    version = lambda v: isinstance(v, str) and bool(fixed_lists.VERSION.fullmatch(v))
+    fleet = lambda v: isinstance(v, str) and bool(fixed_lists.FLEET.fullmatch(v))
+    reruns, pruned = g("reruns"), g("pruned")
+    checks = {
+        "job": g("job") == job and name(job) == job,
+        "arm": g("arm") in fixed_lists.ARMS,
+        "round": g("round") is None or (bool(count(g("round"), 99)) and m is not None
+                                        and int(m.group(1)) == g("round")),
+        "filter": g("filter") is None or (isinstance(g("filter"), str)
+                                          and bool(FILTER.fullmatch(g("filter")))),
+        "list": name(g("list")) == g("list"),
+        "tasks_dir": isinstance(g("tasks_dir"), str) and g("tasks_dir") != "",
+        "model": isinstance(g("model"), str) and g("model") in MODELS,
+        "budget": budget_of(g("budget")) is not None,
+        "skill_prefix": g("skill_prefix") is None or isinstance(g("skill_prefix"), str),
+        "cli": version(g("cli")), "plugin_version": version(g("plugin_version")),
+        "commit": fleet(g("commit")),
+        "fleet_version": g("fleet_version") is None or fleet(g("fleet_version")),
+        "started": stamp(g("started")),
+        "reruns": isinstance(reruns, dict) and all(
+            name(k) == k and count(v, MAX_RERUNS) is not None for k, v in reruns.items()),
+        "pruned": isinstance(pruned, list) and all(
+            isinstance(p, dict) and set(p) == {"task", "label"} and name(p["task"]) == p["task"]
+            and p["label"] in LABELS for p in pruned),
+        "config_sha256": g("config_sha256") is None or (isinstance(g("config_sha256"), str)
+                                                        and bool(SHA256.fullmatch(g("config_sha256")))),
+    }
+    bad = [key for key, ok in checks.items() if not ok]
+    if bad:
+        raise Stop(code, "meta field(s) invalid: " + ", ".join(bad))
+    return meta
+
+
+def rewrite(path, data):
+    """Atomic rewrite: a new file in the same folder, synced, then renamed over the old one."""
+    folder, base = os.path.split(os.path.abspath(path))
+    tmp = os.path.join(folder, f".{base}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(data, allow_nan=False) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def prune(meta_path):
+    jobs = os.path.join(REPO, "eval", ".runs", "jobs")
+    if not all(real_dir(p) for p in (os.path.join(REPO, "eval"), os.path.join(REPO, "eval", ".runs"),
+                                     jobs, job_dir)) \
+            or os.path.dirname(os.path.realpath(job_dir)) != os.path.realpath(jobs):
+        raise Stop(4, "the job folder is not a real folder directly under eval/.runs/jobs")
+    job = job_name()
+    if (load_json(os.path.join(job_dir, "config.json")) or {}).get("job_name") != job:
+        raise Stop(4, "the job config.json is unreadable or names another job")
+    meta = meta_of(meta_path, 4)
+    reruns, doomed = dict(meta["reruns"]), []
+    # Decide everything first: any odd entry refuses before anything is deleted.
+    for entry in sorted(os.listdir(job_dir)):
+        mode_ = os.lstat(os.path.join(job_dir, entry)).st_mode
+        if stat.S_ISREG(mode_):
+            continue
+        if not stat.S_ISDIR(mode_):
+            raise Stop(4, "the job folder holds an entry that is not a regular file or folder")
+        config = load_json(os.path.join(job_dir, entry, "config.json")) or {}
+        if config.get("trial_name") != entry:
+            raise Stop(4, "a trial folder has no config.json naming it")
+        label = interrupted(entry)
+        if label is None:
+            continue
+        path = dig(config, "task", "path")
+        task = name(path.rstrip("/").rsplit("/", 1)[-1] if isinstance(path, str) else None)
+        if task == "invalid":
+            raise Stop(4, "an interrupted trial has no valid task name")
+        reruns[task] = reruns.get(task, 0) + 1
+        if reruns[task] > MAX_RERUNS:
+            raise Stop(4, f"a task would be rerun more than {MAX_RERUNS} times")
+        doomed.append((entry, task, label))
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise Stop(4, "this platform's rmtree does not resist symlink attacks")
+    if doomed:
+        # Counts recorded before deleting: a failed delete can only overcount (stricter cap).
+        meta["reruns"] = reruns
+        meta["pruned"] = meta["pruned"] + [{"task": t, "label": lb} for _, t, lb in doomed]
+        rewrite(meta_path, meta)
+    for entry, _, label in doomed:
+        try:
+            shutil.rmtree(os.path.join(job_dir, entry))
+        except OSError:
+            raise Stop(4, "a trial folder could not be deleted; stopped")
+        print(f"pruned {clean(entry)}: {label}")
+    try:
+        os.unlink(os.path.join(job_dir, "records.jsonl"))
+    except FileNotFoundError:
+        pass
+    print(f"prune: {len(doomed)} trial(s) deleted")
+    return 0
+
+
+def complete(tasks_dir):
+    if not real_dir(tasks_dir) or not real_dir(job_dir):
+        raise Stop(4, "the tasks folder or the job folder is not a real folder")
+    tasks = {t: [] for t in os.listdir(tasks_dir) if real_dir(os.path.join(tasks_dir, t))}
+    if not tasks:
+        raise Stop(4, "the tasks folder holds no task")
+    for trial in trials():
+        path = dig(load_json(os.path.join(job_dir, trial, "config.json")), "task", "path")
+        task = path.rstrip("/").rsplit("/", 1)[-1] if isinstance(path, str) else None
+        if task not in tasks:
+            raise Stop(4, "a trial has no task of the tasks folder")
+        tasks[task].append(interrupted(trial))
+    missing = sum(not labels for labels in tasks.values())
+    cut = sum(label is not None for labels in tasks.values() for label in labels)
+    duplicate = sum(len(labels) - 1 for labels in tasks.values() if len(labels) > 1)
+    if missing or cut or duplicate:
+        print(f"incomplete: {missing} missing, {cut} interrupted, {duplicate} duplicate")
+        return 5
+    print(f"complete: {len(tasks)}/{len(tasks)}")
+    return 0
+
+
+def check_config(meta_path, agent_path, model, plugin_src):
+    """The job config.json that `harbor job resume` replays, field by field, then pinned by hash."""
+    meta = meta_of(meta_path, 2)
+    data = raw(os.path.join(job_dir, "config.json"))
+    if data is None:
+        raise Stop(2, "the job config.json is not a readable regular file")
+    if meta["config_sha256"] is None or hashlib.sha256(data).hexdigest() != meta["config_sha256"]:
+        raise Stop(2, "the job config.json differs from the recorded sha256")
+    try:
+        config = json.loads(data)
+    except ValueError:
+        config = None
+    if not isinstance(config, dict):
+        raise Stop(2, "the job config.json is not a JSON object")
+    agents, datasets = config.get("agents"), config.get("datasets")
+    agent = agents[0] if isinstance(agents, list) and len(agents) == 1 and isinstance(agents[0], dict) else {}
+    dataset = datasets[0] if isinstance(datasets, list) and len(datasets) == 1 \
+        and isinstance(datasets[0], dict) else {}
+    env, verifier = config.get("environment"), config.get("verifier")
+    env, verifier = env if isinstance(env, dict) else {}, verifier if isinstance(verifier, dict) else {}
+    fleet = meta["arm"] == "fleet"
+    want = {"version": meta["cli"], "max_budget_usd": meta["budget"]}
+    if fleet:
+        want["plugin_src"] = plugin_src
+    if meta["skill_prefix"] is not None:
+        want["skill_prefix"] = meta["skill_prefix"]
+    kwargs = agent.get("kwargs")
+    resolve = lambda p: os.path.realpath(os.path.join(REPO, p))
+    task_names = dataset.get("task_names")
+    checks = (
+        (config.get("job_name") == job_name(), "job_name"),
+        (config.get("n_attempts") == 1 and not isinstance(config.get("n_attempts"), bool), "n_attempts"),
+        (bool(agent) and bool(dataset), "one agent and one dataset"),
+        # harbor keeps `-a module:Class` in `name` (import_path null); the factory treats it as the path.
+        ((agent.get("name"), agent.get("import_path")) in ((agent_path, None), (None, agent_path)),
+         "agent import path"),
+        (agent.get("model_name") == model == meta["model"], "model"),
+        ((plugin_src != "-") == fleet, "plugin-src argument for this arm"),
+        (isinstance(kwargs, dict) and set(kwargs) == set(want), "agent kwargs keys"),
+        (isinstance(kwargs, dict) and all(
+            budget_of(kwargs.get(k)) == budget_of(v) if k == "max_budget_usd" else
+            isinstance(kwargs.get(k), str) and kwargs.get(k) == v for k, v in want.items()),
+         "agent kwargs values"),
+        (not agent.get("env") and not env.get("env") and not verifier.get("env"), "env"),
+        (not env.get("mounts") and not env.get("extra_docker_compose"), "mounts"),
+        (isinstance(dataset.get("path"), str)
+         and resolve(dataset.get("path")) == resolve(meta["tasks_dir"]), "dataset path"),
+        (not task_names if meta["filter"] is None else task_names == [meta["filter"]], "task filter"),
+        (meta["round"] is None or verifier.get("disable") is False, "verification disabled"),
+    )
+    bad = [label for ok, label in checks if not ok]
+    if bad:
+        raise Stop(2, "the job config.json does not match: " + ", ".join(bad))
+    print("config: matches the meta file")
+    return 0
+
+
+def no_link(path):
+    """Copied from summary.py no_link (not imported): path, or any folder above it, a symlink?"""
+    p = os.path.abspath(path)
+    while True:
+        if os.path.islink(p):
+            raise Stop(4, "the archive folder is, or is under, a symbolic link")
+        parent = os.path.dirname(p)
+        if parent == p:
+            return
+        p = parent
+
+
+def archive(meta_path):
+    meta = meta_of(meta_path, 4)
+    if meta["round"] is None:
+        raise Stop(4, "not a round job")
+    if not real_dir(job_dir):
+        raise Stop(4, "no job folder")
+    records = raw(os.path.join(job_dir, "records.jsonl"))
+    if records is None:
+        raise Stop(4, "records.jsonl is not a readable regular file")
+    text = records.decode("ascii")
+    run = {key: meta.get(key) for key in RUN_KEYS}
+    run.update(budget=budget_of(meta["budget"]), trials=len(text.splitlines()),
+               archived=datetime.now(timezone.utc).strftime(STAMP_FORMAT))
+    run_text = json.dumps(run, allow_nan=False, sort_keys=True, indent=2) + "\n"
+    if disguised(text) or disguised(run_text):
+        raise Stop(3, "token-like text in records.jsonl or run.json; nothing written")
+    folder = f"{meta['model'][len('claude-'):]}__cli-{meta['cli']}__fleet-{meta['plugin_version']}"
+    dest = os.path.join(REPO, "eval", "results", meta["list"], folder, "runs", meta["job"])
+    no_link(dest)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    no_link(dest)
+    try:
+        os.mkdir(dest)
+    except FileExistsError:
+        raise Stop(2, "the archive folder exists already")
+    written, dfd = [], None
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        dfd = os.open(dest, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        for fname, data in (("records.jsonl", records), ("run.json", run_text.encode("ascii"))):
+            fd = os.open(fname, flags, 0o644, dir_fd=dfd)
+            written.append(fname)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+    except BaseException:
+        for fname in written:
+            try:
+                os.unlink(fname, dir_fd=dfd)
+            except OSError:
+                pass
+        try:
+            os.rmdir(dest)
+        except OSError:
+            pass
+        raise
+    finally:
+        if dfd is not None:
+            os.close(dfd)
+    print(f"archived: {clean(os.path.relpath(dest, REPO))}")
+    return 0
+
+
 def main():
     # Module-level names: the functions above read job_dir, probe and token as globals.
     global mode, job_dir, token_file, probe, token
@@ -467,6 +810,21 @@ def main():
         except Exception as exc:
             print(f"records: not written ({type(exc).__name__})")
             sys.exit(1)
+    modes = {"prune": (prune, 1, 4), "complete": (complete, 1, 4),
+             "config": (check_config, 4, 2), "archive": (archive, 1, 4)}
+    if mode in modes:
+        func, nargs, failed = modes[mode]
+        if len(sys.argv) != 4 + nargs:
+            print(f"{mode}: wrong arguments (see report.py usage)")
+            sys.exit(2)
+        try:
+            sys.exit(func(*sys.argv[4:]))
+        except Stop as stop:
+            print(f"{mode}: refused ({stop.args[1]})")
+            sys.exit(stop.args[0])
+        except Exception as exc:
+            print(f"{mode}: failed ({type(exc).__name__})")
+            sys.exit(failed)
     for trial in trials():
         try:
             summary_of(trial)

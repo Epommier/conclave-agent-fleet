@@ -2,6 +2,10 @@
 """Compare the plain and fleet arms from their records.jsonl files.
 
 Usage: eval/src/summary.py <list.json> <out-dir> <job-folder>...
+       eval/src/summary.py <list.json> <result-folder>
+
+The second form reads the archived runs <result-folder>/runs/<job>/ (records.jsonl and run.json)
+and rewrites meta.json, records.jsonl and summary.md in <result-folder>.
 
 Records come from a less trusted source: each is validated again with the writer's rules
 (eval/src/report.py, record_of) and dropped when any field is outside them. Only validated
@@ -35,9 +39,11 @@ KEYS = frozenset((
     "is_error", "job", "model", "network", "plan_saved", "question_calls", "rate_limit_events",
     "reward", "round", "task", "timed_out", "tokens", "tokens_source", "trial", "trial_seconds"))
 NAME, VERSION, FLEET = fixed_lists.NAME, fixed_lists.VERSION, fixed_lists.FLEET
-JOB = re.compile(r"cmp1-(plain|fleet)-r([1-9])")
+JOB = re.compile(r"cmp1-(plain|fleet)-r([1-9][0-9]?)")
 CAPS = {"plain": 1.00, "fleet": 2.50}  # the arms' CLI caps; a missing cost counts at cap + 1.00
 ARMS = fixed_lists.ARMS
+MONTH = re.compile(r"[0-9]{4}-[0-9]{2}( to [0-9]{4}-[0-9]{2})?")
+RESULT_ENTRIES = frozenset(("runs", "meta.json", "records.jsonl", "summary.md"))
 MAX_BYTES = 20 * 1024 * 1024
 SEED, RESAMPLES = 20261120, 10000
 AGENT_LIMIT_SECONDS = 3000  # the agent time limit of every task in this task set
@@ -52,6 +58,8 @@ LIMITS = [
     "(input, output, cache read, cache creation) or the runner's main-session figures "
     "(input including cache, plus output); the source of each arm is named.",
 ]
+MONTH_LIMIT = ("Not fresh: the tasks were created in {month} and the models' training cutoff is "
+               "June 2026, so the models may have seen the fixes.")
 
 
 class Refused(Exception):
@@ -130,16 +138,19 @@ def load_list(path):
     try:
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
-        version, tasks = data["version"], data["tasks"]
+        version, tasks, month = data["version"], data["tasks"], data.get("month")
     except Exception:
         raise Refused("task list is not readable JSON with version and tasks")
     if not matches(version, NAME) or not isinstance(tasks, list) or not tasks \
             or not all(matches(t, NAME) for t in tasks) or len(set(tasks)) != len(tasks):
         raise Refused("task list is empty or has a version or task name outside the pattern, or a repeat")
-    return version, tasks
+    if not opt(matches, month, MONTH):
+        raise Refused("task list month is not YYYY-MM or YYYY-MM to YYYY-MM")
+    return version, tasks, month
 
 
-def check_out_dir(path):
+def no_link(path):
+    """The absolute path, refused when it or any folder above it is a symbolic link."""
     path = os.path.abspath(path)
     p = path
     while True:
@@ -149,27 +160,56 @@ def check_out_dir(path):
         if parent == p:
             break
         p = parent
+    return path
+
+
+def check_out_dir(path):
+    path = no_link(path)
     if os.path.lexists(path) and (not os.path.isdir(path) or os.listdir(path)):
         raise Refused("out-dir exists and is not an empty folder")
     return path
 
 
-def read_lines(folder):
-    """The lines of folder/records.jsonl, or None when there is no such file."""
+def check_result_dir(path):
+    """The result folder and its job folders (runs/*); only RESULT_ENTRIES may be in it."""
+    path = no_link(path)
+    runs = os.path.join(path, "runs")
     try:
-        fd = os.open(os.path.join(folder, "records.jsonl"),
+        if not stat.S_ISDIR(os.lstat(path).st_mode) or not stat.S_ISDIR(os.lstat(runs).st_mode):
+            raise OSError
+        names, jobs = set(os.listdir(path)), sorted(os.listdir(runs))
+    except OSError:
+        raise Refused("result folder or its runs/ is missing, a link or not a folder")
+    if not names <= RESULT_ENTRIES:
+        raise Refused("result folder holds an entry other than runs/, meta.json, records.jsonl, "
+                      "summary.md")
+    if not jobs:
+        raise Refused("result folder has no run in runs/")
+    return path, [os.path.join(runs, job) for job in jobs]
+
+
+def read_file(folder, name):
+    """The bytes of folder/name, or None when there is no such file."""
+    try:
+        fd = os.open(os.path.join(folder, name),
                      os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     except FileNotFoundError:
         return None
     except OSError:
-        raise Refused("a records.jsonl is a link or not readable")
+        raise Refused(f"a {name} is a link or not readable")
     with os.fdopen(fd, "rb") as handle:
         if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            raise Refused("a records.jsonl is not a regular file")
+            raise Refused(f"a {name} is not a regular file")
         data = handle.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise Refused("a records.jsonl is larger than 20 MB")
-    return [line for line in data.split(b"\n") if line.strip()]
+        raise Refused(f"a {name} is larger than 20 MB")
+    return data
+
+
+def read_lines(folder):
+    """The lines of folder/records.jsonl, or None when there is no such file."""
+    data = read_file(folder, "records.jsonl")
+    return None if data is None else [line for line in data.split(b"\n") if line.strip()]
 
 
 def no_constant(name):
@@ -183,7 +223,7 @@ def load_jobs(folders, tasks):
         job = os.path.basename(os.path.normpath(folder))
         m = JOB.fullmatch(job)
         if not m:
-            raise Refused("a job folder name is not cmp1-<plain|fleet>-r<1-9>")
+            raise Refused("a job folder name is not cmp1-<plain|fleet>-r<1-99>")
         if job in seen:
             raise Refused("a job folder is given twice")
         seen.add(job)
@@ -214,6 +254,28 @@ def load_jobs(folders, tasks):
                 dropped += len(group)
         out[job] = (arm, rnd, kept)
     return out, dropped
+
+
+def load_runs(folders, version):
+    """The plugin version shared by every folder/run.json and their sorted commits."""
+    plugins, commits = set(), set()
+    for folder in folders:
+        data = read_file(folder, "run.json")
+        try:
+            run = json.loads(data, parse_constant=no_constant)
+            ok = isinstance(run, dict) and run.get("job") == os.path.basename(folder) \
+                and matches(run.get("plugin_version"), VERSION) \
+                and matches(run.get("commit"), FLEET) and run.get("list") == version
+        except Exception:
+            ok = False
+        if not ok:
+            raise Refused("a run.json is missing or not JSON, or its job, plugin_version, commit "
+                          "or list does not match")
+        plugins.add(run["plugin_version"])
+        commits.add(run["commit"])
+    if len(plugins) != 1:
+        raise Refused("the runs have different plugin versions")
+    return plugins.pop(), sorted(commits)
 
 
 def job_spend(arm, records, tasks):
@@ -250,10 +312,11 @@ def is_outlier(r):
     return r["agent_seconds"] is not None and r["agent_seconds"] > AGENT_LIMIT_SECONDS
 
 
-def limits(tasks, rounds):
+def limits(tasks, rounds, month=None):
     small = (LIMITS[1].format(tasks=tasks, rounds=rounds) if rounds else
              f"Small numbers: {tasks} tasks and no complete round confirm only large differences.")
-    return [LIMITS[0], small] + LIMITS[2:]
+    fresh = LIMITS[0] if month is None else MONTH_LIMIT.format(month=month)
+    return [fresh, small] + LIMITS[2:]
 
 
 def ratio(a, b):
@@ -442,14 +505,50 @@ def write(path, text):
         handle.write(text)
 
 
-def main(argv):
-    if len(argv) < 3:
-        print("usage: summary.py <list.json> <out-dir> <job-folder>...", file=sys.stderr)
-        return 2
+def replace_all(folder, texts):
+    """Write each {name: text} to a random temp name in folder, then rename it over folder/name."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    temps = []
     try:
-        version, tasks = load_list(argv[0])
-        out_dir = check_out_dir(argv[1])
-        jobs, dropped = load_jobs(argv[2:], tasks)
+        for name, text in texts.items():
+            temp = os.path.join(folder, f".{name}.{os.urandom(8).hex()}.tmp")
+            fd = os.open(temp, flags, 0o644)
+            temps.append((temp, os.path.join(folder, name)))
+            with os.fdopen(fd, "w", encoding="ascii") as handle:
+                handle.write(text)
+        for _, path in temps:
+            try:
+                mode = os.lstat(path).st_mode
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(mode):
+                raise Refused(f"{os.path.basename(path)} exists and is not a regular file")
+        while temps:
+            os.replace(*temps[0])
+            temps.pop(0)
+    finally:
+        for temp, _ in temps:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+
+
+def main(argv):
+    if len(argv) < 2:
+        print("usage: summary.py <list.json> <out-dir> <job-folder>...\n"
+              "       summary.py <list.json> <result-folder>", file=sys.stderr)
+        return 2
+    archived = len(argv) == 2
+    try:
+        version, tasks, month = load_list(argv[0])
+        if archived:
+            out_dir, folders = check_result_dir(argv[1])
+        else:
+            out_dir, folders = check_out_dir(argv[1]), argv[2:]
+        jobs, dropped = load_jobs(folders, tasks)
+        if archived:
+            plugin_version, commits = load_runs(folders, version)
     except Refused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
@@ -470,15 +569,25 @@ def main(argv):
                                            if rnd in rounds), 4),
         "dropped_records": dropped, "listed_tasks": len(tasks),
         "records_per_job": {job: len(recs) for job, (_, _, recs) in sorted(jobs.items())},
-        "limits": limits(len(tasks), len(rounds)),
+        "limits": limits(len(tasks), len(rounds), month),
         "time_outliers": {a: sum(is_outlier(r) for r in used if r["arm"] == a) for a in ARMS},
     }
-    os.makedirs(out_dir, exist_ok=True)
-    write(os.path.join(out_dir, "records.jsonl"), "".join(
-        json.dumps(r, allow_nan=False, sort_keys=True) + "\n" for r in records))
-    write(os.path.join(out_dir, "meta.json"),
-          json.dumps(meta, allow_nan=False, sort_keys=True, indent=2) + "\n")
-    write(os.path.join(out_dir, "summary.md"), render(meta, figures(used, tasks) if rounds else None))
+    if archived:
+        meta["plugin_version"], meta["commits"] = plugin_version, commits
+    texts = {"records.jsonl": "".join(json.dumps(r, allow_nan=False, sort_keys=True) + "\n"
+                                      for r in records),
+             "meta.json": json.dumps(meta, allow_nan=False, sort_keys=True, indent=2) + "\n",
+             "summary.md": render(meta, figures(used, tasks) if rounds else None)}
+    if archived:
+        try:
+            replace_all(out_dir, texts)
+        except Refused as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 2
+    else:
+        os.makedirs(out_dir, exist_ok=True)
+        for name, text in texts.items():
+            write(os.path.join(out_dir, name), text)
     print(f"written: {len(records)} records, {dropped} dropped, {len(rounds)} complete rounds")
     return 0
 

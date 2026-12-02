@@ -76,7 +76,7 @@ After each job, `run_arm.sh` writes one record per trial to `eval/.runs/jobs/<jo
 
 `summary.py` reads the job folders and validates every record again with the writer's rules. Invalid records, and tasks with more than one record in a job, are dropped and counted.
 
-- Job folders must be named `cmp1-<plain|fleet>-r<1-9>`.
+- Job folders must be named `cmp1-<plain|fleet>-r<1-99>`.
 - Only complete rounds are compared: a round counts when both arms have one valid record for every listed task.
 - Fleet trials whose question calls differ from their approver lines are approver errors, left out of the resolve rates.
 - Mean per-task difference (fleet minus plain) with an interval from 10000 bootstrap resamples of tasks, seed 20261120, 2.5th and 97.5th percentiles.
@@ -232,9 +232,48 @@ MODEL=claude-sonnet-5-5 BUDGET=1.00 eval/scripts/run_arm.sh plain cmp1-plain-r1 
 MODEL=claude-sonnet-5-5 BUDGET=2.50 eval/scripts/run_arm.sh fleet cmp1-fleet-r1 eval/.runs/tasks/2026-05-v1 -n 3
 ```
 
-Repeat with `r2`, `r3` and so on for more rounds. `summary.py` expects the names `cmp1-<plain|fleet>-r<1-9>` and the caps 1.00 and 2.50.
+Repeat with `r2`, `r3` and so on for more rounds. `summary.py` expects the names `cmp1-<plain|fleet>-r<1-99>` and the caps 1.00 and 2.50.
 
-Exit codes: 0 run completed, nothing found; 2 refused before running; 3 token found, search incomplete, or records refused for token-like text; 4 anomaly in a trial folder, a failed scan, or any other records failure; otherwise the runner's exit code. Records are written only after a clean search and scan. The job folder is `eval/.runs/jobs/<job-name>/`, with `records.jsonl` inside.
+Exit codes: 0 run completed, nothing found (round job: complete and archived); 2 refused before running; 3 token found, search incomplete, or records refused for token-like text; 4 anomaly in a trial folder, a failed scan, any other records failure, or a failed prune, completeness check or archive; 5 round job incomplete, resumable; otherwise the runner's exit code. Records are written only after a clean search and scan. The job folder is `eval/.runs/jobs/<job-name>/`, with `records.jsonl` inside. Only one `-i` is allowed.
+
+Run state is kept in `eval/.runs/meta/<job>.json`, with `<job>.lock` held for the whole script. Both are ignored by git.
+
+#### Round jobs and the archive
+
+A round job is named `cmp1-plain-rN` or `cmp1-fleet-rN` (N 1-99), runs the full list (no `-i`, no `--disable-verification`), and its arm must match the name. After the records, it checks that every task has one finished trial. If so, the job is archived once to:
+
+```text
+eval/results/<list>/<model minus claude->__cli-<cli>__fleet-<plugin_version>/runs/<job>/
+```
+
+The folder holds `records.jsonl` and `run.json`, with the keys `job`, `arm`, `round`, `list`, `model`, `cli`, `plugin_version`, `commit`, `fleet_version`, `budget`, `started`, `archived`, `trials`, `reruns`, `pruned`. They are written once and never overwritten. Any other job prints `not archived` and is never archived. Commit `eval/results/` yourself after a complete run.
+
+- The fleet version is the `version` in `.claude-plugin/plugin.json`. Bump it on every fleet change, or runs of different fleets pool into one folder. `commit` in `run.json` shows which commits were pooled (`commits` in the summary meta).
+- Round numbers must be unique per result folder. Plain `rN` pairs with fleet `rN`.
+
+#### Exit 5 and resume
+
+Exit 5 means the round job is incomplete (a missing, cut or duplicate trial) and can be resumed. The script prints the command to use after the limit has reset:
+
+```bash
+MODEL=claude-sonnet-5-5 BUDGET=1.00 eval/scripts/run_arm.sh plain cmp1-plain-r1 eval/.runs/tasks/2026-05-v1 -n 3
+# exit 5: check `docker ps` for leftover containers of the job, then
+RESUME=1 MODEL=claude-sonnet-5-5 BUDGET=1.00 eval/scripts/run_arm.sh plain cmp1-plain-r1 eval/.runs/tasks/2026-05-v1
+```
+
+- Allowed only when the last exit was 5, a runner (harbor) error, or an interrupted run (Ctrl-C). Refused after 0, 2 (as recorded), 3 and 4.
+- Same arm, job, tasks folder, `MODEL` and `BUDGET` as the first run. No extra arguments: the job's own are replayed.
+- In order: token search, anomaly scan, config check, deletion of the cut trials and `records.jsonl`, then `harbor job resume`.
+- A trial counts as cut when it has no `result.json` (`no-result`), no `finished_at` (`unfinished`), a `CancelledError` (`cancelled`), `ApiUsageLimitError` (`usage-limit`) or `ApiRateLimitError` (`rate-limit`) exception, or a `NonZeroAgentExitCodeError` whose host-side log ends in a limit error (`limit-text`). A limit text in the agent's own log alone does not count.
+- At most 3 reruns per task.
+- Check `docker ps` for leftover containers of the job before resuming.
+
+#### Manual recovery
+
+- Duplicate trials for a task need manual handling.
+- A trial folder without `config.json` (a Harbor crash) blocks the prune with exit 4. Remove it by hand.
+- A meta file without a job folder (harbor failed before creating it): delete the meta file.
+- Archive failure: fix the cause, then run by hand `python3 -I -B eval/src/report.py archive <job-dir> <token-file> eval/.runs/meta/<job>.json`.
 
 ### 7. Summary
 
@@ -243,6 +282,14 @@ The out-dir must be absent or empty. Exit 0 written, 2 refused.
 ```bash
 python3 -I -B eval/src/summary.py eval/tasklists/2026-05-v1.json <out-dir> eval/.runs/jobs/cmp1-plain-r1 eval/.runs/jobs/cmp1-fleet-r1
 ```
+
+To aggregate the archived rounds of one result folder (rerun it after more runs land):
+
+```bash
+python3 -I -B eval/src/summary.py eval/tasklists/<list>.json eval/results/<list>/<folder>
+```
+
+It rewrites `meta.json`, `records.jsonl` and `summary.md` in that folder. Leftover `.tmp` files make it refuse until they are removed.
 
 ### 8. Tests
 
@@ -273,7 +320,7 @@ docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^swerebench/' | xarg
 
 ## Results
 
-Each comparison lands in `results/<list>/<model>__cli-<version>__fleet-<commit>/`, with `records.jsonl`, `meta.json` and `summary.md`. See [`results/`](results/).
+Each comparison lands in `results/<list>/<model>__cli-<version>__fleet-<plugin version>/`, with `records.jsonl`, `meta.json`, `summary.md` and the archived `runs/<job>/`. See [`results/`](results/).
 
 ## Limits
 
