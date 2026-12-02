@@ -5,6 +5,9 @@ Usage: prepare_tasks.py <tasklist.json> <candidates|tasks> <source-dir> <out-dir
 
 Copies each listed task folder from <source-dir> into a new <out-dir> and adds the
 network policy: agent phase allowlist api.anthropic.com, verifier phase no-network.
+With the optional list key "strip_agent_files": true, also appends one RUN line to each
+copy's environment/Dockerfile that deletes the agent files under /testbed/ at image build
+and fails the build if any is left.
 Refuses (non-zero exit, nothing left behind) on any check failure.
 """
 import hashlib
@@ -16,6 +19,9 @@ import stat
 import sys
 import tempfile
 import tomllib
+
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+import fixed_lists
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*$")
 # The tables and keys every task.toml of the 860-task download uses (checked on all 860).
@@ -35,6 +41,15 @@ ADDED_PARSED = {
     "agent": {"network_mode": "allowlist", "allowed_hosts": ["api.anthropic.com"]},
     "verifier": {"network_mode": "no-network"},
 }
+# The only entries a task may hold (True: a folder, False: a regular file), plus anything
+# under solution/ and tests/.
+LAYOUT = {"instruction.md": False, "task.toml": False, "environment": True,
+          "environment/Dockerfile": False, "solution": True, "tests": True}
+# Every type matches, so a .claude symlink is removed as a link (find does not follow it).
+_MATCH = r"/testbed/ -name .git -prune -o \( " + " -o ".join(
+    "-name " + n for n in fixed_lists.AGENT_FILES) + r" \) -prune"
+STRIP_LINE = (f"RUN find {_MATCH} -exec rm -rf -- {{}} + && "
+              f'left="$(find {_MATCH} -print)" && test -z "$left"')
 
 
 class Refusal(Exception):
@@ -56,8 +71,14 @@ def check_tree(name, folder):
     for root, dirs, files in os.walk(folder):
         for entry in dirs + files:
             mode = os.lstat(os.path.join(root, entry)).st_mode
+            rel = os.path.relpath(os.path.join(root, entry), folder)
             if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
-                raise Refusal(f"{name}: {os.path.relpath(os.path.join(root, entry), folder)} is not a regular file or folder")
+                raise Refusal(f"{name}: {rel} is not a regular file or folder")
+            if rel in LAYOUT:
+                if LAYOUT[rel] != stat.S_ISDIR(mode):
+                    raise Refusal(f"{name}: {rel} has the wrong type")
+            elif not rel.startswith(("solution/", "tests/")):
+                raise Refusal(f"{name}: {rel} is outside the fixed task layout")
 
 
 def add_network(name, text):
@@ -70,7 +91,21 @@ def add_network(name, text):
     return "\n".join(lines)
 
 
-def prepare(name, expected_sha, source, dest):
+def add_strip_line(name, path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    # A trailing line continuation would fold the RUN line into the previous instruction.
+    if raw.rstrip().endswith((b"\\", b"`")):
+        raise Refusal(f"{name}: environment/Dockerfile ends with a line continuation")
+    added = (b"" if raw.endswith(b"\n") or not raw else b"\n") + STRIP_LINE.encode("ascii") + b"\n"
+    with open(path, "ab") as f:
+        f.write(added)
+    with open(path, "rb") as f:
+        if f.read() != raw + added:
+            raise Refusal(f"{name}: written Dockerfile is not the source plus the strip line")
+
+
+def prepare(name, expected_sha, source, dest, strip):
     if not NAME_RE.match(name):
         raise Refusal(f"bad task name {name!r}")
     src = os.path.join(source, name)
@@ -96,6 +131,8 @@ def prepare(name, expected_sha, source, dest):
         parsed[table].update(keys)
     if result != parsed:
         raise Refusal(f"{name}: written task.toml is not the source plus the three network keys")
+    if strip:
+        add_strip_line(name, os.path.join(dest, "environment", "Dockerfile"))
 
 
 def main(argv):
@@ -107,6 +144,9 @@ def main(argv):
         raise Refusal(f"out-dir exists: {out}")
     with open(listfile, encoding="utf-8") as f:
         tasklist = json.load(f)
+    strip = tasklist.get("strip_agent_files", False)
+    if not isinstance(strip, bool):
+        raise Refusal("strip_agent_files: not a JSON boolean")
     shas = {c["name"]: c["instruction_sha256"] for c in tasklist["candidates"]}
     names = [c["name"] for c in tasklist["candidates"]] if field == "candidates" else tasklist["tasks"]
     if not names or len(set(names)) != len(names):
@@ -119,7 +159,7 @@ def main(argv):
     tmp = tempfile.mkdtemp(prefix=".prepare-", dir=os.path.dirname(out))
     try:
         for name in names:
-            prepare(name, shas[name], source, os.path.join(tmp, name))
+            prepare(name, shas[name], source, os.path.join(tmp, name), strip)
         os.rename(tmp, out)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)

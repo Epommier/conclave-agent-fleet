@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import stat
+import sys
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -23,6 +24,9 @@ from pydantic import Field
 
 from harbor.agents.installed.claude_code import ClaudeCode, ClaudeCodeOptions
 from harbor.agents.options import Cli
+
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+import fixed_lists  # noqa: E402
 
 FILE_CAP = 200 * 1024 * 1024
 TOTAL_CAP = 500 * 1024 * 1024
@@ -32,6 +36,13 @@ _CHUNK = 1024 * 1024
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 # O_PATH never blocks or triggers device side effects, whatever the entry is.
 _PATH_FLAGS = os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC
+# Every type matches, so a .claude symlink counts (find does not follow it).
+AGENT_FILE_COUNT = (
+    "set -o pipefail; find /testbed/ -name .git -prune -o \\( "
+    + " -o ".join("-name " + n for n in fixed_lists.AGENT_FILES)
+    + " \\) -print | wc -l"
+)
+_COUNT = re.compile(r"[0-9]{1,10}")
 _KINDS = (
     (stat.S_ISLNK, "symlink"),
     (stat.S_ISFIFO, "fifo"),
@@ -156,6 +167,16 @@ class GuardedClaudeCode(ClaudeCode):
         # logs_dir / "trajectory.json", which also runs when the post-run step
         # is skipped) lands in the host-only folder, never the mounted one.
         self.logs_dir = self._mounted_logs_dir.parent / HOST_COPY
+
+    async def setup(self, environment) -> None:
+        # Fail closed: exec_as_root raises on a non-zero exit; nothing is deleted here.
+        result = await self.exec_as_root(environment, command=AGENT_FILE_COUNT)
+        out = (result.stdout or "").strip()
+        if not _COUNT.fullmatch(out):
+            raise RuntimeError("agent-file count in /testbed/ is not a single integer")
+        if int(out) > 0:
+            raise RuntimeError(f"{int(out)} agent files left in /testbed/; refusing to start")
+        await super().setup(environment)
 
     def populate_context_post_run(self, context) -> None:
         copy_no_follow(self._mounted_logs_dir, self.logs_dir)

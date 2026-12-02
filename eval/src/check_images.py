@@ -9,12 +9,20 @@ stderr goes to the caller's log. Exit code 0 when the checks ran, non-zero other
 """
 import json, os, re, shutil, stat, subprocess, sys, tempfile
 
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+import fixed_lists
+
 tasks_dir, oracle_dir, nop_dir, log_path, docker = sys.argv[1:6]
 NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}")
 IMAGE = re.compile(r"swerebench/sweb\.eval\.x86_64\.[A-Za-z0-9_.-]+:latest")
-FIND = ("set -o pipefail; find /testbed -name .git -prune -o \\( -name CLAUDE.md"
-        " -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json"
-        " -o -type d -name .claude \\) -print | wc -l")
+# Every type matches, so a .claude symlink counts (find does not follow it).
+COUNT = ("find /testbed/ -name .git -prune -o \\( "
+         + " -o ".join("-name " + n for n in fixed_lists.AGENT_FILES) + " \\) -print | wc -l")
+OUTSIDE = ("/CLAUDE.md", "/CLAUDE.local.md", "/AGENTS.md", "/.claude", "/root/.claude",
+           "/etc/claude-code")
+# Prints "<testbed count> <outside count>"; [ -L ] also counts a dangling symlink.
+FIND = (f"set -o pipefail; n=$({COUNT}) || exit 1; o=0; for p in {' '.join(OUTSIDE)}; do"
+        ' if [ -e "$p" ] || [ -L "$p" ]; then o=$((o+1)); fi; done; echo "$n $o"')
 log = open(log_path, "ab")
 
 
@@ -92,8 +100,10 @@ def check(task):
         head = out.read(32)
         out.seek(0)
         shutil.copyfileobj(out, log)  # the raw output, for the log only
-    m = re.fullmatch(rb"(0|[1-9][0-9]{0,9})\n?", head) if rc == 0 else None
-    return leak, "error" if m is None else "none" if m.group(1) == b"0" else "present"
+    m = re.fullmatch(rb"(0|[1-9][0-9]{0,9}) (0|[1-9][0-9]{0,9})\n?", head) if rc == 0 else None
+    if m is None:
+        return leak, "error"
+    return leak, "outside" if m.group(2) != b"0" else "present" if m.group(1) != b"0" else "none"
 
 
 oracle, nop = rewards(oracle_dir), rewards(nop_dir)

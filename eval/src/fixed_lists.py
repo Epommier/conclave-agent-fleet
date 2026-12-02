@@ -29,6 +29,8 @@ MODELS = frozenset(("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"))
 # A tuple: report.py tests a raw TOML value against it, which may be unhashable.
 NETWORKS = ("allowlist", "public", "no-network")
 ARMS = ("plain", "fleet")
+# Agent-instruction and agent-config names; a tuple so commands built from it keep one order.
+AGENT_FILES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".mcp.json", ".claude")
 NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}")
 VERSION = re.compile(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
 FLEET = re.compile(r"[0-9a-f]{7,40}")

@@ -35,6 +35,7 @@ flowchart LR
 - Prefix: the task text is sent as `/conclave:implement <task>`. A task that is only a path or a URL is refused, because the skill would read or fetch it.
 - Report program: `eval/src/report.py` (trial-folder scan, summary and records, called by `run_arm.sh`). Image checks: `eval/src/check_images.py` (called by `check_tasks.sh`).
 - Both arms run with `--permission-mode=bypassPermissions` (the runner's default, checked in `test_conclave_agent.py`).
+- Agent guard: `GuardedClaudeCode.setup` (both arms) counts, as root, the agent files left under `/testbed/` before the runner installs the CLI. It refuses to start when the count fails, when its output is not a single integer, or when it is above 0. It deletes nothing.
 
 ### Unattended gates
 
@@ -47,9 +48,16 @@ Both hooks check `CONCLAVE_EVAL=1`. Without it, `approver.py` prints an error an
 
 ### Tasks
 
-- Dataset: `swe-rebench/swe-rebench-leaderboard` (860 task definitions, downloaded 2026-11-18).
-- Task list: `tasklists/2026-05-v1.json`. It holds the candidates with the sha256 of each instruction, the excluded tasks with a reason, the free-check results and the final `tasks`.
-- Rule, in plain words: take every task created in May 2026; drop tasks whose text fails a text screen; drop tasks whose reference fix does not grade 1 or whose do-nothing run does not grade 0, both with the restricted network; drop tasks whose image fails the structural leak check; drop tasks whose repository holds agent-instruction or agent-config files.
+- Dataset: `swe-rebench/swe-rebench-leaderboard` (860 task definitions). Downloaded 2026-11-18 for the first list and 2026-12-01 for the second (ref `latest`, no digest printed).
+- Task lists. Each holds the candidates with the sha256 of each instruction, the excluded tasks with a reason, the free-check results and the final `tasks`.
+  - `tasklists/2026-05-v1.json`: May 2026, 8 tasks.
+  - `tasklists/2026-03-to-05-v1.json`: March to May 2026, 99 tasks, with `"strip_agent_files": true`.
+- Rule of `2026-05-v1`, in plain words: take every task created in May 2026; drop tasks whose text fails a text screen; drop tasks whose reference fix does not grade 1 or whose do-nothing run does not grade 0, both with the restricted network; drop tasks whose image fails the structural leak check; drop tasks whose repository holds agent-instruction or agent-config files.
+- Rule of `2026-03-to-05-v1`, in plain words: take every task whose `created_at` (in `tests/config.json`) is from March to May 2026; drop tasks excluded by the text screens (a model-free scan plus a model screen); drop tasks whose reference fix does not grade 1 or whose do-nothing run does not grade 0, with the restricted network; drop tasks whose image fails the structural leak check or whose agent-file check gives `outside` or `error`. Agent files inside `/testbed` no longer exclude a task: they are deleted when the image is built.
+- File allowlist: `prepare_tasks.py` refuses a task that holds anything besides `instruction.md`, `task.toml`, `environment/Dockerfile`, and files and folders under `solution/` and `tests/`. Each entry must be a regular file or a folder.
+- Agent-file stripping: with the list key `"strip_agent_files": true` (absent means false), `prepare_tasks.py` appends one `RUN` line to each copy's `environment/Dockerfile`. The line deletes every entry under `/testbed/` named `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` or `.claude`, of any type (a symlink is deleted as a link), skipping `.git`. It then fails the build if any match is left. The runner builds that Dockerfile for every trial, so the files are gone before the CLI is installed, for the reference fix, the do-nothing run and both arms alike. The names come from `AGENT_FILES` in `fixed_lists.py`.
+- Stripping residual: the content stays in `/testbed/.git`. The deleted files show in `git status`, and a `git checkout -- .` restores them. After that, agent files in subfolders may load.
+- Two tasks need the network to grade, so both lists exclude them. In diagnostic copies, the reference fix graded 0 with grading offline (also with the agent phase on the public network) and 1 with grading on the public network. `olofk__fusesoc-776_interface`: `test_export` downloads a GitHub archive. `geopython__pygeoapi-2338`: a test fetches a remote resource. Grading stays offline.
 
 ### Network
 
@@ -87,7 +95,7 @@ After each job, `run_arm.sh` writes one record per trial to `eval/.runs/jobs/<jo
 | `eval/src/conclave_agent.py` | The two agent classes for the runner. |
 | `eval/src/report.py` | Checks, summarises and records one job folder; called by `run_arm.sh`. |
 | `eval/src/summary.py` | Compares the arms from their records. |
-| `eval/src/prepare_tasks.py` | Builds task copies with the restricted network from a task list. |
+| `eval/src/prepare_tasks.py` | Builds task copies with the restricted network from a task list; checks the file allowlist and, when the list asks, appends the strip line. |
 | `eval/src/fixed_lists.py` | Fixed validation lists and patterns shared by `report.py` and `summary.py`. |
 | `eval/src/check_images.py` | Checks each task image: oracle and nop rewards, leak verdict, agent files; called by `check_tasks.sh`. |
 | `eval/hooks/approver.py` | Hook that answers the question tool with the recommended option. |
@@ -97,8 +105,11 @@ After each job, `run_arm.sh` writes one record per trial to `eval/.runs/jobs/<jo
 | `eval/tests/test_summary.py` | Tests for `summary.py`. |
 | `eval/tests/test_report.py` | Tests for `report.py`: token-file refusal, the anomaly scan, the records refusal. |
 | `eval/tests/test_conclave_agent.py` | Tests for the agent classes. |
+| `eval/tests/test_prepare_tasks.py` | Tests for `prepare_tasks.py`: the file allowlist, the network keys, the strip line. |
+| `eval/tests/test_check_images.py` | Tests for `check_images.py` with a fake docker: `none`, `present`, `outside`, `error`. |
 | `eval/requirements.txt` | The pinned runner version and the venv recipe. |
 | `eval/tasklists/2026-05-v1.json` | The May 2026 task list. |
+| `eval/tasklists/2026-03-to-05-v1.json` | The March to May 2026 task list. |
 | `eval/results/2026-05-v1/sonnet-5-5__cli-2.1.327__fleet-6b4c4cf/meta.json` | First comparison: run metadata. |
 | `eval/results/2026-05-v1/sonnet-5-5__cli-2.1.327__fleet-6b4c4cf/records.jsonl` | First comparison: validated records. |
 | `eval/results/2026-05-v1/sonnet-5-5__cli-2.1.327__fleet-6b4c4cf/summary.md` | First comparison: report. |
@@ -119,7 +130,8 @@ Residual risks:
 - The token cannot be revoked and expires about a year after creation.
 - The numbers in the records come from a log the container writes. A container that falsified it could change cost and token figures.
 - The token search finds the literal value only, not an encoded copy.
-- A gap of a few seconds between the end of the agent's work and offline grading stays on the open network.
+- Two windows stay on the open network: after the agent phase and after grading. In each, the container's default public setting comes back for at least 2 seconds.
+- Open item, to decide BEFORE the next paid run: DNS passes in every network mode. A free probe in allowlist mode resolved `example.com` while HTTPS to it was blocked, so a model could leak data through DNS queries. ICMP is untested, because `ping` is missing in the image.
 
 ## How to run it
 
@@ -173,7 +185,13 @@ python3 -I -B eval/src/prepare_tasks.py eval/tasklists/2026-05-v1.json candidate
 
 # the final tasks, for the paid runs
 python3 -I -B eval/src/prepare_tasks.py eval/tasklists/2026-05-v1.json tasks <source-dir> eval/.runs/tasks/2026-05-v1
+
+# the same for the March to May list (each Dockerfile gets the strip line)
+python3 -I -B eval/src/prepare_tasks.py eval/tasklists/2026-03-to-05-v1.json candidates <source-dir> eval/.runs/tasks/2026-03-to-05-v1-candidates
+python3 -I -B eval/src/prepare_tasks.py eval/tasklists/2026-03-to-05-v1.json tasks <source-dir> eval/.runs/tasks/2026-03-to-05-v1
 ```
+
+With the download of step 3, `<source-dir>` is `eval/.runs/tasks/swe-rebench-leaderboard`.
 
 ### 5. Free checks
 
@@ -181,15 +199,18 @@ Usage: `eval/scripts/check_tasks.sh <tasks-dir> <job-prefix>`. The tasks folder 
 
 ```bash
 eval/scripts/check_tasks.sh eval/.runs/tasks/2026-05-v1-candidates list1
+eval/scripts/check_tasks.sh eval/.runs/tasks/2026-03-to-05-v1-candidates list3
 ```
 
 One line per task:
 
 ```text
-RESULT <task> oracle=<0|1|none> nop=<0|1|none> leak=<CLEAN|LEAK|ERROR> agentfiles=<none|present|error>
+RESULT <task> oracle=<0|1|none> nop=<0|1|none> leak=<CLEAN|LEAK|ERROR> agentfiles=<none|present|outside|error>
 ```
 
-A usable task shows `oracle=1 nop=0 leak=CLEAN agentfiles=none`. Exit 0 ran to the end, 2 refused before running, 4 anomaly in a job folder. If the image-check step fails, the script exits with that step's own non-zero code. The output of the runner, `leak_check.sh` and docker goes to `eval/.runs/<prefix>-check.log`.
+`agentfiles` checks the base image, before the strip line runs. `none`: no agent file. `present`: agent files under `/testbed/` only. `outside`: a match at `/CLAUDE.md`, `/CLAUDE.local.md`, `/AGENTS.md`, `/.claude`, `/root/.claude` or `/etc/claude-code`, whatever `/testbed/` holds. `error`: the count failed or gave unreadable output.
+
+A usable task shows `oracle=1 nop=0 leak=CLEAN`, with `agentfiles=none`, or `agentfiles=present` when its list strips agent files. A `none` reward gets one rerun of that task. Exit 0 ran to the end, 2 refused before running, 4 anomaly in a job folder. If the image-check step fails, the script exits with that step's own non-zero code. The output of the runner, `leak_check.sh` and docker goes to `eval/.runs/<prefix>-check.log`.
 
 ### 6. Run one arm (paid)
 
@@ -230,6 +251,8 @@ python3 -I -B eval/tests/test_approver.py
 python3 -I -B eval/tests/test_redirect_plans.py
 python3 -I -B eval/tests/test_summary.py
 python3 -I -B eval/tests/test_report.py
+python3 -I -B eval/tests/test_prepare_tasks.py
+python3 -I -B eval/tests/test_check_images.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=eval/src eval/.venv/bin/python -m unittest eval/tests/test_conclave_agent.py
 ```
 
@@ -254,7 +277,8 @@ Each comparison lands in `results/<list>/<model>__cli-<version>__fleet-<commit>/
 
 ## Limits
 
-- Few usable tasks: 8 of the 20 candidates in the first list. Ten were dropped for agent files in the repository, two because the reference fix does not grade 1 with grading offline. A thirteenth task (`youssofal__mtplx-21`) was removed earlier by the text screen, before the 20 candidates were fixed.
-- No task is newer than the model's training cutoff, so the model may have seen the fixes.
+- Few usable tasks in the first list: 8 of the 20 candidates. Ten were dropped for agent files in the repository, two because the reference fix does not grade 1 with grading offline. A thirteenth task (`youssofal__mtplx-21`) was removed earlier by the text screen, before the 20 candidates were fixed.
+- The second list holds 99 tasks over March to May 2026, out of 109 candidates: 7 dropped because the reference fix does not grade 1 with grading offline, 2 because grading needs the network, 1 because the leak and agent-file checks gave `error`. `youssofal__mtplx-21` was again removed by the text screen.
+- No task is newer than the model's training cutoff (June 2026), so the model may have seen the fixes.
 - Agent times are unreliable if the machine suspends during a run.
 - Under a subscription, cost has no independent source: it comes from the run log only.

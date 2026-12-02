@@ -1,5 +1,6 @@
 """Run: PYTHONPATH=eval/src eval/.venv/bin/python -m unittest eval/tests/test_conclave_agent.py"""
 
+import asyncio
 import json
 import os
 import socket
@@ -11,8 +12,11 @@ from pathlib import Path
 from unittest import mock
 
 import conclave_agent
+import fixed_lists
 from conclave_agent import ConclaveClaudeCode, GuardedClaudeCode, fleet_instruction
 from harbor.agents.base import BaseAgent
+from harbor.agents.installed.claude_code import ClaudeCode
+from harbor.environments.base import ExecResult
 from harbor.agents.factory import AgentFactory
 from harbor.models.agent.context import AgentContext
 from harbor.models.trial.config import AgentConfig
@@ -255,6 +259,82 @@ class GuardedCopy(unittest.TestCase):
         (self.host / "stale").write_text("x")
         self.post_run()
         self.assertFalse((self.host / "stale").exists())
+
+
+class FakeEnvironment:
+    """Answers every exec with one fixed result and records the commands."""
+
+    def __init__(self, stdout, return_code=0):
+        self.result = ExecResult(stdout=stdout, stderr=None, return_code=return_code)
+        self.commands = []
+
+    async def exec(self, command, cwd=None, env=None, timeout_sec=None, user=None):
+        self.commands.append((command, user))
+        return self.result
+
+
+class SetupGuard(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "plugin").mkdir()
+        self.logs = self.root / "trial" / "agent"
+        self.logs.mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def arms(self):
+        yield agent(GuardedClaudeCode, self.logs)
+        yield agent(ConclaveClaudeCode, self.logs, plugin_src=str(self.root / "plugin"))
+
+    def setup_with(self, arm, stdout, return_code=0):
+        env = FakeEnvironment(stdout, return_code)
+        with mock.patch.object(ClaudeCode, "setup", new=mock.AsyncMock()) as parent:
+            try:
+                asyncio.run(arm.setup(env))
+                error = None
+            except Exception as exc:
+                error = exc
+        return env, parent, error
+
+    def test_count_command_built_from_the_constant(self):
+        names = " -o ".join("-name " + n for n in fixed_lists.AGENT_FILES)
+        self.assertEqual(conclave_agent.AGENT_FILE_COUNT,
+                         "set -o pipefail; find /testbed/ -name .git -prune -o \\( "
+                         f"{names} \\) -print | wc -l")
+        self.assertNotIn("-type", conclave_agent.AGENT_FILE_COUNT)  # every type, symlinks too
+
+    def assert_refused(self, *cases):
+        """Each (stdout, exit code) makes setup raise on both arms, parent setup not called."""
+        for stdout, code in cases:
+            for arm in self.arms():
+                with self.subTest(stdout=stdout, code=code, arm=type(arm).__name__):
+                    env, parent, error = self.setup_with(arm, stdout, code)
+                    self.assertIsInstance(error, Exception)
+                    parent.assert_not_called()
+                    # Only the count ran, as root; nothing else (no mkdir, no upload).
+                    self.assertEqual(len(env.commands), 1)
+                    command, user = env.commands[0]
+                    self.assertEqual(user, "root")
+                    self.assertTrue(command.endswith(conclave_agent.AGENT_FILE_COUNT))
+
+    def test_count_above_zero_refuses(self):
+        self.assert_refused(("1\n", 0), ("2\n", 0))
+
+    def test_nonzero_exit_refuses(self):
+        self.assert_refused(("0\n", 1), ("", 1))
+
+    def test_unparseable_count_refuses(self):
+        self.assert_refused(("", 0), (None, 0), ("abc", 0), ("0 0\n", 0), ("-1\n", 0),
+                            ("find: x\n0\n", 0))
+
+    def test_zero_runs_the_parent_setup(self):
+        arm = agent(GuardedClaudeCode, self.logs)
+        env, parent, error = self.setup_with(arm, "0\n")
+        self.assertIsNone(error)
+        parent.assert_awaited_once_with(env)
+        self.assertEqual(len(env.commands), 1)
 
 
 if __name__ == "__main__":

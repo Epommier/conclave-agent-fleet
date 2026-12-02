@@ -8,7 +8,7 @@
 # Env: HARBOR_BIN (default eval/.venv/bin/harbor), DOCKER_BIN (default docker; the leak
 #   script calls the docker found on PATH).
 # Stdout: fixed-text progress lines and, per task folder sorted by name,
-#   RESULT <task> oracle=<0|1|none> nop=<0|1|none> leak=<CLEAN|LEAK|ERROR> agentfiles=<none|present|error>
+#   RESULT <task> oracle=<0|1|none> nop=<0|1|none> leak=<CLEAN|LEAK|ERROR> agentfiles=<none|present|outside|error>
 #   Nothing from a container or an image reaches stdout or stderr: the output of the runner,
 #   eval/scripts/leak_check.sh and docker goes to eval/.runs/<prefix>-check.log.
 # Exit: 0 ran to the end; 2 refused before running; 4 anomaly in a job folder.
