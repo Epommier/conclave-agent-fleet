@@ -88,14 +88,15 @@ Dispatched as `conclave:<name>`.
 | Skill | Purpose | Agents |
 |---|---|---|
 | `/conclave:brainstorm` | Refine an idea through research-and-question rounds into a report with options and a Build/Adopt/Don't recommendation. | `researcher`, `scout` |
-| `/conclave:implement` | Run a task plan-first, from understanding through an approval gate to implementation and verification. | `scout`, `plan-verifier`, `security-reviewer` (security work, per the orchestration guidance), `dependency-analyzer`, `mech-executor`, `executor`, `security-executor`, `verifier` |
+| `/conclave:prd` | Turn a brainstorm report into a PRD and an epic of tracker issues (Beads or GitHub), approved once. | `scout` |
+| `/conclave:implement` | Run a task or a tracker issue plan-first, from understanding through an approval gate to implementation and verification; an issue is closed only on a verifier's CONFIRMED. | `scout`, `plan-verifier`, `security-reviewer` (security work, per the orchestration guidance), `dependency-analyzer`, `mech-executor`, `executor`, `security-executor`, `verifier` |
 | `/conclave:small-change` | Apply one small, already-known change with one executor; main verifies, and a verifier runs only on request. | `scout`, `mech-executor` or `executor`, `verifier` on request |
 | `/conclave:investigate` | Turn a stack trace, bug report or failing test into a diagnostic report with a root cause and a proposed fix. | `diagnostician` |
 | `/conclave:writing` | Writing rules for reports, replies, questions, commits, PRs and docs a human reads; loaded by the agent itself before it writes for you, or run by hand. | none |
 
 ### Guidance
 
-`guidance/CLAUDE-ORCHESTRATION.md` holds the main-session orchestration policy (routing, gates, dispatch, verification). `guidance/THINKING.md` holds the Thinking system (think before coding, surgical changes, goal-driven execution).
+`guidance/CLAUDE-ORCHESTRATION.md` holds the main-session orchestration policy (routing, gates, dispatch, verification). `guidance/THINKING.md` holds the Thinking system (think before coding, surgical changes, goal-driven execution). `guidance/trackers/beads.md` and `guidance/trackers/github.md` hold the tracker commands that `/conclave:prd` and `/conclave:implement` run.
 
 ### Hooks
 
@@ -105,8 +106,9 @@ A SessionStart hook tells the main session to read the orchestration guidance be
 
 - Claude Code with plugin support.
 - `git` and the GitHub CLI `gh`.
+- `bd` (Beads) 1.3.4, optional. Needed only for the Beads tracker of `/conclave:prd` and `/conclave:implement`; the GitHub tracker uses `gh`.
 - POSIX `sh`, `cat` and `awk` for the hooks (Linux, macOS, WSL; native Windows is not supported).
-- The `obsidian-knowledge` MCP server, connected to an Obsidian vault that has a `Knowledge/brainstorms/` folder. Used by `/conclave:brainstorm` and `conclave:researcher`.
+- The `obsidian-knowledge` MCP server, connected to an Obsidian vault that has a `Knowledge/brainstorms/` folder. Used by `/conclave:brainstorm`, `/conclave:prd` and `conclave:researcher`.
 - The `github` MCP server. Used by `conclave:researcher`.
 - The `context7` plugin from the `claude-plugins-official` marketplace. Used by `conclave:researcher`.
 - Plans and reports are written to `~/.claude/plans/`.
@@ -131,11 +133,14 @@ The workflow skills are invoked explicitly. `writing` loads itself before the ag
 
 ```text
 /conclave:brainstorm <idea>
-/conclave:implement <task | file path | URL>
+/conclave:prd <brainstorm report path> [beads|github]
+/conclave:implement <task | file path | URL | issue reference>
 /conclave:small-change <change description>
 /conclave:investigate <stack trace | bug description | issue URL>
 /conclave:writing
 ```
+
+`/conclave:brainstorm` ends on a report in `~/.claude/plans/`. `/conclave:prd` appends a PRD to that report and, after one approval, creates an epic with one issue per slice in the chosen tracker: Beads keeps its data in the project's `.beads/` folder, uncommitted; GitHub creates issues on the project's repository. `/conclave:implement <issue reference>` then works one issue: it claims it, plans against its acceptance criteria, and closes it only when a fresh verifier returns CONFIRMED. The tracker commands live in `guidance/trackers/`.
 
 ## Develop
 
