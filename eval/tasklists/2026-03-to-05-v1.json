@@ -1,0 +1,1254 @@
+{
+  "version": "2026-03-to-05-v1",
+  "dataset": {
+    "name": "swe-rebench/swe-rebench-leaderboard",
+    "ref": "latest",
+    "downloaded": "2026-12-01",
+    "task_count": 860
+  },
+  "month": "2026-03 to 2026-05",
+  "rule": "Every task of the downloaded set whose created_at (tests/config.json) is from 2026-03 to 2026-05, minus tasks excluded by the text screens (a model-free scan plus a model screen); minus tasks whose reference fix does not grade 1 or whose do-nothing run does not grade 0, with the agent phase limited to api.anthropic.com and grading offline; minus tasks whose image fails the structural leak check or whose agent-file check gives outside or error. Agent files inside /testbed are deleted when the image is built (strip_agent_files), so they are not a reason to exclude.",
+  "strip_agent_files": true,
+  "candidates": [
+    {
+      "name": "aallan__vera-662_interface",
+      "instruction_sha256": "8dc3d9b98f7f7eea616c59e8bb7cc0dbafdb0f9ad7d5064bced2d76945151383"
+    },
+    {
+      "name": "agentscope-ai__qwenpaw-3278",
+      "instruction_sha256": "19219d47c51745f792095b6fb9f6806b8ddb89db86c10c7896a9cac96848b171"
+    },
+    {
+      "name": "agronholm__anyio-1121",
+      "instruction_sha256": "9f74d427969decaa05644912ae1eb7434013105668618dc5f8a2960a4358599f"
+    },
+    {
+      "name": "agronholm__anyio-1134",
+      "instruction_sha256": "3c12fb17e2934fc75c5da3ec516f6ccde8ffcf64fda187e5719044d9f1bedce1"
+    },
+    {
+      "name": "alibaba__opensandbox-426",
+      "instruction_sha256": "490a1c89de6c3677a950b6c26d1cbda5cf51b791c5488306812985caf84e0f58"
+    },
+    {
+      "name": "alibaba__opensandbox-816",
+      "instruction_sha256": "f0b8795292d28d9c2d11c4d33a5beb02de8b3651aba062d9746183c497eda776"
+    },
+    {
+      "name": "apache__iceberg-python-3295",
+      "instruction_sha256": "d9d9136d4c5e368892d1e80b2866d537bfe83dcfab70a664d0faa35a68fcfd40"
+    },
+    {
+      "name": "astronomy-commons__hats-648",
+      "instruction_sha256": "91542cfebf676787742996bc1504b3a723d98a1b75189c928f34f5eca4a39bb0"
+    },
+    {
+      "name": "astronomy-commons__lsdb-1349",
+      "instruction_sha256": "50cb844c3c191c97faa1b70faccc3d3414b4e47c604e99382d048275e0ab7313"
+    },
+    {
+      "name": "astropy__astropy-19438",
+      "instruction_sha256": "05367c9515b0f1151a3a3c9e0b0b7092f7d0dc962ce287844467aeb85172f057"
+    },
+    {
+      "name": "azure-samples__azure-search-openai-demo-3025",
+      "instruction_sha256": "3886959822ff6632712d9ce80148b59d8e076ece98d7646411e30954c2f4d172"
+    },
+    {
+      "name": "beever-ai__beever-atlas-102",
+      "instruction_sha256": "85d395654e91f865cf6aa1eb0fd477fb84b276b7e48f739aadf14cbef613a4d1"
+    },
+    {
+      "name": "celestoai__smolvm-172",
+      "instruction_sha256": "7724c4368314330563276564bb911bec71328094812967bbe8023b0b86c00727"
+    },
+    {
+      "name": "con__nwb2bids-347_interface",
+      "instruction_sha256": "c3465ef8a390c601eee0170c7cee264ef387385d698307cd965df6f5cd12a23b"
+    },
+    {
+      "name": "conan-io__conan-19735_interface",
+      "instruction_sha256": "0c1a763bf4f66c36fff9dfc3a380314e65873ca2df2e36328c65077af93a2b2c"
+    },
+    {
+      "name": "conan-io__conan-19750",
+      "instruction_sha256": "cb32e64d72a0fd1f698bd20569bfdc427513161ecacc7856c6ffbf6a225654ce"
+    },
+    {
+      "name": "containers__ramalama-2487",
+      "instruction_sha256": "2efb1df599639599ebb5d63c78bd12d2292440f9be6be143348bd0af310e9d70"
+    },
+    {
+      "name": "copier-org__copier-2646",
+      "instruction_sha256": "e27ace01365712ee1ccdf58a468694386d534d80e74bd5c7698b1f48c23c00a7"
+    },
+    {
+      "name": "cpp-linter__cpp-linter-hooks-206_interface",
+      "instruction_sha256": "83a45dbbee7a599cb72bac9500b7ff139a799c4b9a381a8ae62506fbec5ac1d3"
+    },
+    {
+      "name": "cs-si__eodag-2176",
+      "instruction_sha256": "195d3dd48063860822eedfffcc917fb4f697d29096b0b22d6e3d502451a736f2"
+    },
+    {
+      "name": "dagster-io__dagster-33605",
+      "instruction_sha256": "143a8d0e9b5af3028e58e09dcd3c0d527f7907591a2dc8be11f88b0e5d1e46bc"
+    },
+    {
+      "name": "databricks__dbt-databricks-1428",
+      "instruction_sha256": "7029f5a2693bb2d48222d58bd9e1c9ab1f15a069d0e5ba4b4d6a763fb1e06803"
+    },
+    {
+      "name": "delgan__loguru-1451",
+      "instruction_sha256": "48a9a0fcc0f13cf437286dc9d970debad6e9e47434de1610f4ff0348503af5bd"
+    },
+    {
+      "name": "deltares__hydrolib-core-1049_interface",
+      "instruction_sha256": "095f14ccd4622e3ad6e8f21d758173a612f3c428cadcd1423a6ccd39e584d038"
+    },
+    {
+      "name": "destine-climate-dt__aqua-2768",
+      "instruction_sha256": "176cebdd3ad740e61086175248cb7ab4cc76920259a29f2da76a1644a41d1373"
+    },
+    {
+      "name": "genericmappingtools__pygmt-4463",
+      "instruction_sha256": "2d4862efc9a03c52d23ccffde6c565e61806378e2ee4b890738144691dc1d7ea"
+    },
+    {
+      "name": "geopython__pygeoapi-2338",
+      "instruction_sha256": "052792b0c4e76012aab03ec898c3d3312e59c793d916960f14c6e353e5e0607d"
+    },
+    {
+      "name": "getmoto__moto-9841",
+      "instruction_sha256": "237241ff4a590a17a52b4689d9010c5a5bedc9687c444066f484babcd210810b"
+    },
+    {
+      "name": "getmoto__moto-9903",
+      "instruction_sha256": "0ddfd5d148c0e9f028cd145b2e14f688c63e3994fb0a81fcdde504b2144705f8"
+    },
+    {
+      "name": "graphistry__pygraphistry-1107_interface",
+      "instruction_sha256": "a41124f0bf5e07f47b01bdac1f86c4c643283beff10ae1d672ac3c4510e23765"
+    },
+    {
+      "name": "graphistry__pygraphistry-1277",
+      "instruction_sha256": "7950a717f3fd35bc836134c9913d4c931344dc2d962d9783a5a28c988704da6f"
+    },
+    {
+      "name": "harumiweb__exstruct-113",
+      "instruction_sha256": "0817bc0437877bbdf3c9b96c8fc43169dad98309739d0b9b115309c044ec995f"
+    },
+    {
+      "name": "hiero-ledger__hiero-sdk-python-1914_interface",
+      "instruction_sha256": "f8d80a06e90efe8d5e61b2800ebeba221a880970871b1419e56871364be67471"
+    },
+    {
+      "name": "hiero-ledger__hiero-sdk-python-2007_interface",
+      "instruction_sha256": "2ec57055a2a5a51feb65acf5505552c6492cacedcc7e9455c83c6bab457a763b"
+    },
+    {
+      "name": "hkuds__openharness-217",
+      "instruction_sha256": "42976704c867f21ee7b0019eae0af286853d2ba52c944142d46f6e7672f2aab8"
+    },
+    {
+      "name": "holoviz__param-1117",
+      "instruction_sha256": "3230162ddf8a91d6909b231486604bde42ade6d5cf7fbf983ebd0bf48fef69f4"
+    },
+    {
+      "name": "huggingface__huggingface_hub-4056",
+      "instruction_sha256": "00133db0c2388a982c51da7d170fc7bfb14160f0695d7b89dc487798b98f2236"
+    },
+    {
+      "name": "idaholab__montepy-933_interface",
+      "instruction_sha256": "72d0f27207f59c5cab7b50748b004f492a74b1de690718e57a519a8ea52322e5"
+    },
+    {
+      "name": "itsdnns__docsight-437",
+      "instruction_sha256": "8a7faf7f7468797ad9357743f257fb1b47266a058765ee916fb7ba24c16e22b7"
+    },
+    {
+      "name": "keras-team__keras-22316",
+      "instruction_sha256": "f6769e5e25e444fe84814f2f1373becc407b41235965813aa653d0c9d4945ddf"
+    },
+    {
+      "name": "keras-team__keras-22330",
+      "instruction_sha256": "0eeb75720eb471a08280afa2cd2ae2b7f742f4a9d6b9d9daba258bdd00d88c17"
+    },
+    {
+      "name": "keras-team__keras-22642",
+      "instruction_sha256": "8fba1a7201c8511cdd6233443f0d3eb57fb19b116d56500ca1bbea2e9a393acb"
+    },
+    {
+      "name": "koxudaxi__datamodel-code-generator-3046",
+      "instruction_sha256": "67905a4178ad9e1a2c5d3924fe1f6bc74e53893ca56a6ca6a16f9a2e484703b5"
+    },
+    {
+      "name": "koxudaxi__datamodel-code-generator-3070",
+      "instruction_sha256": "44b4dd39f0322229cdd4181756d91f588708a45166a672461dcc6de20412f5e2"
+    },
+    {
+      "name": "koxudaxi__datamodel-code-generator-3071",
+      "instruction_sha256": "a87a3eedd5b0d98bb4665bbc608885f49d1a9fe00aec26be01189b072cf8e2f4"
+    },
+    {
+      "name": "kubeflow__pipelines-13112",
+      "instruction_sha256": "a4db1f738158febba048d30413e315cd5b6e664697c3fa46477c95759663d12d"
+    },
+    {
+      "name": "line__line-bot-sdk-python-981_interface",
+      "instruction_sha256": "4f65942946b2ecfd3d9f201e4646c5ae3247915dc312299e9b37d2432a9e73fc"
+    },
+    {
+      "name": "macbre__sql-metadata-625_interface",
+      "instruction_sha256": "7e4f956b0626d0da297aedf99ba767369a05eae3a90d6142fc349ed61df2e2d8"
+    },
+    {
+      "name": "marshmallow-code__marshmallow-2925_interface",
+      "instruction_sha256": "10ea256e987ebd7ad7943353fc8943014b700f79b90f09d3c086b77c148e21f5"
+    },
+    {
+      "name": "meltano__meltano-9929",
+      "instruction_sha256": "13af0b2428d985aad58d6bc3dfd3c54ddd9a19d34f77ae3e780dd6c0d08a048c"
+    },
+    {
+      "name": "meltano__meltano-9950",
+      "instruction_sha256": "739402860c0aadd7b78f974dc656230902b75aefb377a104f0d302d37be4f49a"
+    },
+    {
+      "name": "mempalace__mempalace-1004",
+      "instruction_sha256": "31a9df79258ab137ad6772172d11b484bcc6a63fa6ee9b3572ba0839d15f65d5"
+    },
+    {
+      "name": "microsoft__qcodes-8039",
+      "instruction_sha256": "7ae4caad92ff0e8b379b6bbc774f7edaf422c3ca9a1da688e78618775820f72f"
+    },
+    {
+      "name": "nesquena__hermes-webui-1818",
+      "instruction_sha256": "7a1aaf32d9344592d6f7925b1f52bdb277b34bb5ff9e64013e7d1eff24fdd7a6"
+    },
+    {
+      "name": "nesquena__hermes-webui-2056",
+      "instruction_sha256": "2a297aac623ffd3e4f6093b7e8c8a9b6ddef4e9455ee17055533504537f1bbed"
+    },
+    {
+      "name": "nesquena__hermes-webui-330_interface",
+      "instruction_sha256": "96e7ea56c136193346c04643bb94eb2366c7b42b873f65c13c6e9b378f47e9f3"
+    },
+    {
+      "name": "oemof__tespy-921",
+      "instruction_sha256": "1614ba1ef94ea8a02a385b52a731495e3ac93d3538b8c85f34b94cf11abe46ad"
+    },
+    {
+      "name": "olofk__fusesoc-776_interface",
+      "instruction_sha256": "dd9a6e95445863d3ffbd51b56635d1c25780046e5ca58d9eb47b84b1cec34010"
+    },
+    {
+      "name": "pallets-eco__wtforms-892_interface",
+      "instruction_sha256": "98265a37624f6c6a88bb2f85e9c96edf54eea3713f467d270422f2511f923ae1"
+    },
+    {
+      "name": "pallets__click-3239",
+      "instruction_sha256": "c471aaec5cec261a4c22e32cf7e664e39aec7cfd1f56460507e7583f2afef25c"
+    },
+    {
+      "name": "pandas-dev__pandas-64796",
+      "instruction_sha256": "20fbd604bb1a89290ca4edca55d24fce69f25255b272fac9cef5b561b6a9635a"
+    },
+    {
+      "name": "pandas-dev__pandas-64797",
+      "instruction_sha256": "5a51a2c6343bbb280ac0158b88eb86f9669e0381c942a3fd7c1100eadfd69241"
+    },
+    {
+      "name": "pandas-dev__pandas-64816",
+      "instruction_sha256": "b332c2252015ae3d1d08098523f10ab09c8bdb47fe0650d3d3e99604464c31bc"
+    },
+    {
+      "name": "pdm-project__pdm-3759",
+      "instruction_sha256": "4afba1369ad02e84a2342c3309d8e671d5dd54cfe52844738037738698e4cb31"
+    },
+    {
+      "name": "pennylaneai__pennylane-9298",
+      "instruction_sha256": "f9ca3e42325e26328051fc8b841562e33d484bd0f1af69c236ac5c1f6991f484"
+    },
+    {
+      "name": "pgmpy__pgmpy-3137",
+      "instruction_sha256": "dd6f9b0f48d14d5b1cd407e7954c4511d38027bbe6146549eed66e22d30e9a38"
+    },
+    {
+      "name": "pipecat-ai__pipecat-4283",
+      "instruction_sha256": "be927b70f6fd346d9e68ccd32dc91482ba04f2fe628c766c245faefc20837891"
+    },
+    {
+      "name": "psd-tools__psd-tools-593",
+      "instruction_sha256": "ab5e07108374560769bd230f008a6602b913c68ab95f8bb21513923c3ec4fcb6"
+    },
+    {
+      "name": "pycqa__isort-2491",
+      "instruction_sha256": "34fe0866ad130311c588b024781230a7592a42144ea427d9e1fb4a23f9362443"
+    },
+    {
+      "name": "pyinfra-dev__pyinfra-1630",
+      "instruction_sha256": "f093f285c097c569e182ece5c65473d1edcbc01279ce5ee3d9b6e656cb07fc5a"
+    },
+    {
+      "name": "pyinfra-dev__pyinfra-1665",
+      "instruction_sha256": "b0afad01e2337f81eb44016c3fd9a58bbbd2d877a332e7769b1f9c475781325b"
+    },
+    {
+      "name": "pyinfra-dev__pyinfra-1679_interface",
+      "instruction_sha256": "94c3fec4e880e8179147d7ac8c75d80922f944bbb9ec5fb6eda1086883405a8e"
+    },
+    {
+      "name": "pypa__build-1027",
+      "instruction_sha256": "074742d9e0b1565d745e146bdb5c6001679c733cd7abeadafe4afa4a377c2f37"
+    },
+    {
+      "name": "pypa__twine-1309",
+      "instruction_sha256": "c77a1f13354492c881c089e99dc60a975913edfb54afeefb4de929418650470b"
+    },
+    {
+      "name": "pypsa__pypsa-1653",
+      "instruction_sha256": "e0f8765d5279eff5ddbe6d5ed34347bf7cab2db9cdb73d377e25f0223067a2e6"
+    },
+    {
+      "name": "python-scim__scim2-models-139_interface",
+      "instruction_sha256": "ad4be08db414d1d4a6b783cbb9cf6bcec0d7ef0c981fdf3b59b3309e45e4d61b"
+    },
+    {
+      "name": "python-wheel-build__fromager-1106",
+      "instruction_sha256": "a1226a8498c56b641033466590d7990a6167f95dc70eb5329eb3904362a176fd"
+    },
+    {
+      "name": "python-wheel-build__fromager-1124",
+      "instruction_sha256": "a700794b09f95cf5a2f174a98f77169920fb85407620b40708c25cd11d21c147"
+    },
+    {
+      "name": "raullenchai__rapid-mlx-227",
+      "instruction_sha256": "3ea40a296044921904b5532c2ce8404b3a9fdfac905fdf30b6dd45734201b74c"
+    },
+    {
+      "name": "raullenchai__rapid-mlx-228",
+      "instruction_sha256": "90e37f98084ce6494a6f746b55dc939f8b6937479de649641046a1dbebdee6b0"
+    },
+    {
+      "name": "raullenchai__rapid-mlx-289",
+      "instruction_sha256": "6c8c9112dbb68236ac5b673423d1f98ebe1c0d2f319818dcae3eec3db3b9d1a1"
+    },
+    {
+      "name": "raullenchai__rapid-mlx-341_interface",
+      "instruction_sha256": "1c5ad06cfc2af15887a08bb9102d2beb2fcc2427f0cd927059d7a04d5a0e16fa"
+    },
+    {
+      "name": "reframe-hpc__reframe-3660_interface",
+      "instruction_sha256": "b60811a35e8aac1ca4abc0496fa1cfa56ac8b57e8e7ba64f9ecf35ea9fa6dda9"
+    },
+    {
+      "name": "schemathesis__schemathesis-3778",
+      "instruction_sha256": "c23009bf9d1d64d0e2ffcfd26c2375b51701fd32654f313bbed539f3a57f0103"
+    },
+    {
+      "name": "schemathesis__schemathesis-3933",
+      "instruction_sha256": "20ee54c290f4930ccb28a590f601fbf31e5cfd042aa231f9535237b12475bf73"
+    },
+    {
+      "name": "schemathesis__schemathesis-4087",
+      "instruction_sha256": "17a5595f80c45fdfe2159076a115fab31266b7c19c59de9b731a2851c0ba7ab7"
+    },
+    {
+      "name": "scikit-learn__scikit-learn-33565",
+      "instruction_sha256": "6d3ebe1e9752dea4f27d6f7b63519625c6ff42a4b2fe285c15ca0e4992c53c0d"
+    },
+    {
+      "name": "scrapy__scrapy-7351_interface",
+      "instruction_sha256": "4b35f0437dbd30d6c078258af9eae9cdb93353e0e5575dd44dbda72b590cb1e5"
+    },
+    {
+      "name": "sigma67__ytmusicapi-909_interface",
+      "instruction_sha256": "024dfb0b0a4b1c5b400c701d2dd8a123b287be4cbd4d46446dfd9a83483413d4"
+    },
+    {
+      "name": "spack__spack-52244",
+      "instruction_sha256": "18ba10068e8f898427f92649c8c5092e6968448632d334a524d43169f33bf55e"
+    },
+    {
+      "name": "sqlfluff__sqlfluff-7615",
+      "instruction_sha256": "30c92cd0d101f8c159e5fa60a5880433eacd39d0f3faa5b4cfc5629792853026"
+    },
+    {
+      "name": "sqlfluff__sqlfluff-7617",
+      "instruction_sha256": "8fad756d1b426766daa89a5aab3fee0e83192d5e8a0026481533032bdb012299"
+    },
+    {
+      "name": "sqlfluff__sqlfluff-7622",
+      "instruction_sha256": "f4b4efd027bace71e09da6d31aac8f086b9ae744e269f96aa074286993c87eb6"
+    },
+    {
+      "name": "stanfordnlp__dspy-9478_interface",
+      "instruction_sha256": "ecf1d72811078634f789982718cad5df3c5e8b6364545fbcc4c705fa4b5efe41"
+    },
+    {
+      "name": "sunpy__sunpy-8548_interface",
+      "instruction_sha256": "02fcaf51d77082dcdebd4db5ab09e7a4570b220e650e72b8d91955b5f72b2894"
+    },
+    {
+      "name": "tobymao__sqlglot-7187",
+      "instruction_sha256": "b53a8fab0f22da68fbdfe9763bb791b2f22342b1e0dc26cc1a31f290cf2c4398"
+    },
+    {
+      "name": "tobymao__sqlglot-7457",
+      "instruction_sha256": "ea65c3291c61cd87e43df954675124c5afdb73cd4542a03ffcfe1ce127049de9"
+    },
+    {
+      "name": "tobymao__sqlglot-7479",
+      "instruction_sha256": "f497436bf63761a72e59419a10f9cd0dc48919fa6a532d272ff09836c51730bd"
+    },
+    {
+      "name": "tox-dev__tox-3846",
+      "instruction_sha256": "3072e7fcf7896f1782fc444e7b072991296b385bc8d1d157ad58e316cae4c85a"
+    },
+    {
+      "name": "tox-dev__tox-3904",
+      "instruction_sha256": "b8c0057c252076cc28c5f66c1fd15a3ff433c91fa97f1bc342a0d9d9bba08ae6"
+    },
+    {
+      "name": "tox-dev__tox-3931",
+      "instruction_sha256": "84b739f49bbdb9aeab295f2bf559300bff445d491f6646f8e028ac1783a1528a"
+    },
+    {
+      "name": "ucfopen__canvasapi-716",
+      "instruction_sha256": "824b8bef58e1f2c19974f257a36649f44be6ec2b0325e43a3af56a20ed8523e1"
+    },
+    {
+      "name": "ultraplot__ultraplot-696",
+      "instruction_sha256": "87715afe1756b5dfb8eb8ede46e018c6b99dec728faa0dde61851570aacd3088"
+    },
+    {
+      "name": "unit8co__darts-3065",
+      "instruction_sha256": "58ab11065bedae0a3fee36bda8c3578e3a87fe1e5f2445c1d1e4b06ea54b23e0"
+    },
+    {
+      "name": "vprusso__toqito-1484_interface",
+      "instruction_sha256": "4c0cbbc4d26a98ad564aaa7db843e2652d74b4ca750ad5c775016830408d18de"
+    },
+    {
+      "name": "vprusso__toqito-1538",
+      "instruction_sha256": "6bed37a527c98b2547194f5e3e616c9c122a5fa836dc25c7b43ec013a10083a3"
+    },
+    {
+      "name": "zarr-developers__virtualizarr-979",
+      "instruction_sha256": "f0f2ab2fc562dfcfd15564e73c2822dfadfc67ec4a469213c5b3e388921ad565"
+    },
+    {
+      "name": "zauberzeug__nicegui-5858",
+      "instruction_sha256": "7037ab70402ac64e588642695f9bf3a52c1ed002b4de2bb884d4b96cc69263d7"
+    },
+    {
+      "name": "zauberzeug__nicegui-5914",
+      "instruction_sha256": "011b6763cfe9f0b2512aa9fb3f1f1ec01e9de320ce562e90dac9c88f592db17b"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "azure-samples__azure-search-openai-demo-3025",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "destine-climate-dt__aqua-2768",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "geopython__pygeoapi-2338",
+      "reason": "grading needs the network: a test fetches a remote resource, so the reference fix grades 0 offline and 1 with grading on the public network"
+    },
+    {
+      "name": "huggingface__huggingface_hub-4056",
+      "reason": "leak check and agent-file check gave error"
+    },
+    {
+      "name": "mempalace__mempalace-1004",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "olofk__fusesoc-776_interface",
+      "reason": "grading needs the network: test_export downloads a GitHub archive, so the reference fix grades 0 offline and 1 with grading on the public network"
+    },
+    {
+      "name": "pdm-project__pdm-3759",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "pgmpy__pgmpy-3137",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "reframe-hpc__reframe-3660_interface",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "sigma67__ytmusicapi-909_interface",
+      "reason": "reference fix does not grade 1 with grading offline"
+    },
+    {
+      "name": "youssofal__mtplx-21",
+      "reason": "its text quotes instructions addressed to a model and mentions a system prompt"
+    }
+  ],
+  "checks": {
+    "aallan__vera-662_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "agentscope-ai__qwenpaw-3278": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "agronholm__anyio-1121": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "agronholm__anyio-1134": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "alibaba__opensandbox-426": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "alibaba__opensandbox-816": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "apache__iceberg-python-3295": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "astronomy-commons__hats-648": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "astronomy-commons__lsdb-1349": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "astropy__astropy-19438": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "azure-samples__azure-search-openai-demo-3025": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "beever-ai__beever-atlas-102": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "celestoai__smolvm-172": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "con__nwb2bids-347_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "conan-io__conan-19735_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "conan-io__conan-19750": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "containers__ramalama-2487": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "copier-org__copier-2646": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "cpp-linter__cpp-linter-hooks-206_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "cs-si__eodag-2176": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "dagster-io__dagster-33605": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "databricks__dbt-databricks-1428": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "delgan__loguru-1451": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "deltares__hydrolib-core-1049_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "destine-climate-dt__aqua-2768": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "genericmappingtools__pygmt-4463": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "geopython__pygeoapi-2338": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "getmoto__moto-9841": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "getmoto__moto-9903": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "graphistry__pygraphistry-1107_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "graphistry__pygraphistry-1277": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "harumiweb__exstruct-113": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "hiero-ledger__hiero-sdk-python-1914_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "hiero-ledger__hiero-sdk-python-2007_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "hkuds__openharness-217": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "holoviz__param-1117": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "huggingface__huggingface_hub-4056": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "ERROR",
+      "agent_files": "error"
+    },
+    "idaholab__montepy-933_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "itsdnns__docsight-437": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "keras-team__keras-22316": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "keras-team__keras-22330": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "keras-team__keras-22642": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "koxudaxi__datamodel-code-generator-3046": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "koxudaxi__datamodel-code-generator-3070": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "koxudaxi__datamodel-code-generator-3071": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "kubeflow__pipelines-13112": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "line__line-bot-sdk-python-981_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "macbre__sql-metadata-625_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "marshmallow-code__marshmallow-2925_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "meltano__meltano-9929": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "meltano__meltano-9950": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "mempalace__mempalace-1004": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "microsoft__qcodes-8039": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "nesquena__hermes-webui-1818": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "nesquena__hermes-webui-2056": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "nesquena__hermes-webui-330_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "oemof__tespy-921": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "olofk__fusesoc-776_interface": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pallets-eco__wtforms-892_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pallets__click-3239": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pandas-dev__pandas-64796": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "pandas-dev__pandas-64797": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "pandas-dev__pandas-64816": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "pdm-project__pdm-3759": {
+      "oracle": 0,
+      "nop": null,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "pennylaneai__pennylane-9298": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pgmpy__pgmpy-3137": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "pipecat-ai__pipecat-4283": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "psd-tools__psd-tools-593": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "pycqa__isort-2491": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pyinfra-dev__pyinfra-1630": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pyinfra-dev__pyinfra-1665": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pyinfra-dev__pyinfra-1679_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pypa__build-1027": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pypa__twine-1309": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "pypsa__pypsa-1653": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "python-scim__scim2-models-139_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "python-wheel-build__fromager-1106": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "python-wheel-build__fromager-1124": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "raullenchai__rapid-mlx-227": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "raullenchai__rapid-mlx-228": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "raullenchai__rapid-mlx-289": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "raullenchai__rapid-mlx-341_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "reframe-hpc__reframe-3660_interface": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "schemathesis__schemathesis-3778": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "schemathesis__schemathesis-3933": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "schemathesis__schemathesis-4087": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "scikit-learn__scikit-learn-33565": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "scrapy__scrapy-7351_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "sigma67__ytmusicapi-909_interface": {
+      "oracle": 0,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "spack__spack-52244": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "sqlfluff__sqlfluff-7615": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "sqlfluff__sqlfluff-7617": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "sqlfluff__sqlfluff-7622": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "stanfordnlp__dspy-9478_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "sunpy__sunpy-8548_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "tobymao__sqlglot-7187": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "tobymao__sqlglot-7457": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "tobymao__sqlglot-7479": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "tox-dev__tox-3846": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "tox-dev__tox-3904": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "tox-dev__tox-3931": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "ucfopen__canvasapi-716": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "ultraplot__ultraplot-696": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "unit8co__darts-3065": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "vprusso__toqito-1484_interface": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "vprusso__toqito-1538": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "zarr-developers__virtualizarr-979": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "none"
+    },
+    "zauberzeug__nicegui-5858": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    },
+    "zauberzeug__nicegui-5914": {
+      "oracle": 1,
+      "nop": 0,
+      "leak": "CLEAN",
+      "agent_files": "present"
+    }
+  },
+  "checks_note": "Values from three runs of the free checks, all with the agent phase limited to api.anthropic.com and grading offline. list3 (2026-12-01) covered 107 candidates. list3r (2026-12-02) reran the 13 tasks that had a none reward in list3; all 13 then passed, and their values here come from list3r. geopython__pygeoapi-2338 and olofk__fusesoc-776_interface were left out of list3: their values come from the diag-a control run (2026-12-01, same network setting, prepared without strip_agent_files). In diagnostic copies, both reference fixes graded 1 only when grading had the public network. agent_files present means agent files were found in /testbed of the base image; they are stripped when the task image is built.",
+  "tasks": [
+    "aallan__vera-662_interface",
+    "agentscope-ai__qwenpaw-3278",
+    "agronholm__anyio-1121",
+    "agronholm__anyio-1134",
+    "alibaba__opensandbox-426",
+    "alibaba__opensandbox-816",
+    "apache__iceberg-python-3295",
+    "astronomy-commons__hats-648",
+    "astronomy-commons__lsdb-1349",
+    "astropy__astropy-19438",
+    "beever-ai__beever-atlas-102",
+    "celestoai__smolvm-172",
+    "con__nwb2bids-347_interface",
+    "conan-io__conan-19735_interface",
+    "conan-io__conan-19750",
+    "containers__ramalama-2487",
+    "copier-org__copier-2646",
+    "cpp-linter__cpp-linter-hooks-206_interface",
+    "cs-si__eodag-2176",
+    "dagster-io__dagster-33605",
+    "databricks__dbt-databricks-1428",
+    "delgan__loguru-1451",
+    "deltares__hydrolib-core-1049_interface",
+    "genericmappingtools__pygmt-4463",
+    "getmoto__moto-9841",
+    "getmoto__moto-9903",
+    "graphistry__pygraphistry-1107_interface",
+    "graphistry__pygraphistry-1277",
+    "harumiweb__exstruct-113",
+    "hiero-ledger__hiero-sdk-python-1914_interface",
+    "hiero-ledger__hiero-sdk-python-2007_interface",
+    "hkuds__openharness-217",
+    "holoviz__param-1117",
+    "idaholab__montepy-933_interface",
+    "itsdnns__docsight-437",
+    "keras-team__keras-22316",
+    "keras-team__keras-22330",
+    "keras-team__keras-22642",
+    "koxudaxi__datamodel-code-generator-3046",
+    "koxudaxi__datamodel-code-generator-3070",
+    "koxudaxi__datamodel-code-generator-3071",
+    "kubeflow__pipelines-13112",
+    "line__line-bot-sdk-python-981_interface",
+    "macbre__sql-metadata-625_interface",
+    "marshmallow-code__marshmallow-2925_interface",
+    "meltano__meltano-9929",
+    "meltano__meltano-9950",
+    "microsoft__qcodes-8039",
+    "nesquena__hermes-webui-1818",
+    "nesquena__hermes-webui-2056",
+    "nesquena__hermes-webui-330_interface",
+    "oemof__tespy-921",
+    "pallets-eco__wtforms-892_interface",
+    "pallets__click-3239",
+    "pandas-dev__pandas-64796",
+    "pandas-dev__pandas-64797",
+    "pandas-dev__pandas-64816",
+    "pennylaneai__pennylane-9298",
+    "pipecat-ai__pipecat-4283",
+    "psd-tools__psd-tools-593",
+    "pycqa__isort-2491",
+    "pyinfra-dev__pyinfra-1630",
+    "pyinfra-dev__pyinfra-1665",
+    "pyinfra-dev__pyinfra-1679_interface",
+    "pypa__build-1027",
+    "pypa__twine-1309",
+    "pypsa__pypsa-1653",
+    "python-scim__scim2-models-139_interface",
+    "python-wheel-build__fromager-1106",
+    "python-wheel-build__fromager-1124",
+    "raullenchai__rapid-mlx-227",
+    "raullenchai__rapid-mlx-228",
+    "raullenchai__rapid-mlx-289",
+    "raullenchai__rapid-mlx-341_interface",
+    "schemathesis__schemathesis-3778",
+    "schemathesis__schemathesis-3933",
+    "schemathesis__schemathesis-4087",
+    "scikit-learn__scikit-learn-33565",
+    "scrapy__scrapy-7351_interface",
+    "spack__spack-52244",
+    "sqlfluff__sqlfluff-7615",
+    "sqlfluff__sqlfluff-7617",
+    "sqlfluff__sqlfluff-7622",
+    "stanfordnlp__dspy-9478_interface",
+    "sunpy__sunpy-8548_interface",
+    "tobymao__sqlglot-7187",
+    "tobymao__sqlglot-7457",
+    "tobymao__sqlglot-7479",
+    "tox-dev__tox-3846",
+    "tox-dev__tox-3904",
+    "tox-dev__tox-3931",
+    "ucfopen__canvasapi-716",
+    "ultraplot__ultraplot-696",
+    "unit8co__darts-3065",
+    "vprusso__toqito-1484_interface",
+    "vprusso__toqito-1538",
+    "zarr-developers__virtualizarr-979",
+    "zauberzeug__nicegui-5858",
+    "zauberzeug__nicegui-5914"
+  ]
+}

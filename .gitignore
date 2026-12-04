@@ -3,3 +3,6 @@
 .idea/
 .vscode/
 .claude/settings.local.json
+eval/.venv/
+eval/.runs/
+__pycache__/
