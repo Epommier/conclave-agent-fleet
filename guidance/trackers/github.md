@@ -59,6 +59,14 @@ State:
 On failure (unknown number, or no access): report it as not found, and do not claim.
 Not exercised: the entry fields of `blockedBy` and `subIssues` come from the GraphQL query built into gh, not from a real response. If `blockedBy` comes back as an object, read its `nodes`.
 
+## fingerprint
+
+```bash
+set -o pipefail; gh issue view <n> --json title,body --jq '.title + "\n" + .body' | sha256sum | cut -d' ' -f1
+```
+Read the one line it prints: 64 hex characters, a SHA-256 over the issue's `title` and `body` as `gh` returns them.
+On failure: the operation has failed when the command exits non-zero (`pipefail` makes any failing stage count) or prints `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` (the hash of empty input). Output on stderr alone is not a failure: gh may print warnings there. Report stderr; the issue has no fingerprint. `/conclave:prd` then records `none` as its fingerprint, and the issue is not pre-approved. Not exercised.
+
 ## ready
 
 Open child issues of the epic that have no assignee, no `needs-human` label and no open blocker:

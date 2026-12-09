@@ -54,6 +54,14 @@ How to read the state:
 `bd children <epic> --json` lists all of the epic's issues, closed ones included, each with `id`, `title` and `status`.
 On failure (an unknown id exits non-zero): report the id as not found, and do not claim.
 
+## fingerprint
+
+```bash
+set -o pipefail; BD_DISABLE_METRICS=1 bd show <id> --json | jq -r '.[0] | [.title, .description, .acceptance_criteria, .design] | map(. // "") | join("\n")' | sha256sum | cut -d' ' -f1
+```
+Read the one line it prints: 64 hex characters, a SHA-256 over the issue's `title`, `description`, `acceptance_criteria` and `design` as `bd show` returns them, a missing field counting as empty.
+On failure: the operation has failed when the command exits non-zero (`pipefail` makes any failing stage count) or prints `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` (the hash of empty input). Output on stderr alone is not a failure: bd may print warnings there. Report stderr; the issue has no fingerprint. `/conclave:prd` then records `none` as its fingerprint, and the issue is not pre-approved.
+
 ## ready
 
 ```bash

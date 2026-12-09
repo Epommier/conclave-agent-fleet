@@ -9,7 +9,7 @@ Tracker-neutral rules for turning a PRD into one epic of issues. Tracker command
 
 - Each issue is a tracer-bullet vertical slice: a narrow but complete path through every layer
   it needs, demoable or verifiable on its own.
-- Size each issue to fit one fresh agent context: one `/conclave:implement` run.
+- Size each issue to fit one fresh agent context: one story of a `/conclave:implement` run.
 - Prefactoring comes first, as its own issue: make the change easy, then make the easy change.
 - A wide mechanical refactor uses expand–contract issues (add the new form, migrate the
   callers, remove the old form) instead of vertical slices.
@@ -53,9 +53,10 @@ Show the drafted issues in normal output:
 
 Then one `AskUserQuestion`, header `Tickets`, with two options: `Create the issues
 (Recommended)` and `Stop here`. The question says that this is the single approval of the
-epic: after it, issues are worked without a per-issue plan approval by a human. For GitHub,
-creating issues is visible to others: the question names the repository the issues will be
-created in. End the turn on the question.
+epic: after it, issues are worked without a per-issue plan approval by a human, and this holds
+only while an issue is unchanged since this approval. For GitHub, creating issues is visible
+to others: the question names the repository the issues will be created in. End the turn on
+the question.
 
 - Free text is a revision: redraft, run the coverage check, show again, re-ask. Never re-ask
   an unchanged draft.
@@ -65,8 +66,8 @@ created in. End the turn on the question.
 ## Create
 
 On approval, read `${CLAUDE_PLUGIN_ROOT}/guidance/trackers/<tracker>.md` (`beads.md` or
-`github.md`). Both files expose the same eight operations by these exact names: `setup`,
-`create-graph`, `show`, `ready`, `claim`, `note`, `close`, `gate`.
+`github.md`). Both files expose the same nine operations by these exact names: `setup`,
+`create-graph`, `show`, `fingerprint`, `ready`, `claim`, `note`, `close`, `gate`.
 
 Main itself runs, exactly as that file gives them, in this order:
 1. `setup`.
@@ -77,5 +78,27 @@ If any command fails, stop, report what was created, and do not retry blindly.
 
 ## Record
 
-Run `show` on the epic, then `ready`. Fill the PRD's `### Tickets` section: tracker, epic
-reference, and one line per issue: reference — user story. Report which issues are ready.
+Take the epic and issue references from the output of `create-graph`, never from a later
+listing, in one canonical form per tracker: on GitHub the bare issue number (`12`: the last
+path segment of the URL `create-graph` prints, no `#`, no URL); on Beads the id exactly as
+`create-graph` prints it. Run `fingerprint` on each of those issues; when it fails, that
+issue's fingerprint is `none`.
+
+Fill the PRD's `### Tickets` section in exactly this form:
+
+```markdown
+### Tickets
+Tracker: <beads | github>
+Repository: <GitHub nameWithOwner | absolute path of the Beads project root>
+Epic: <epic reference>
+- <issue reference> | <fingerprint> | <gate trigger, or none> | <user story>
+```
+
+`Repository` is the `nameWithOwner` read at `setup` (GitHub) or the absolute path of the
+project root (Beads). `<gate trigger>` names the independent-review trigger of an issue gated
+at ticketing (see Human gates), `none` otherwise.
+
+Then run `show` on the epic and `ready`, only to report which issues are ready.
+
+This section is the approval record `/conclave:implement` checks. It is written once, here,
+and never edited by a skill afterwards.

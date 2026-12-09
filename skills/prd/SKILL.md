@@ -77,7 +77,11 @@ What makes a good test here (external behavior only), which modules get tests, p
 such tests in the repo.
 ### Out of scope
 ### Tickets
-Filled by the Tickets phase: tracker, epic reference, one line per issue: reference — user story.
+Filled by the Tickets phase, in this form:
+Tracker: <beads | github>
+Repository: <GitHub nameWithOwner | absolute path of the Beads project root>
+Epic: <epic reference>
+- <issue reference> | <fingerprint> | <gate trigger, or none> | <user story>
 ### Further notes
 ```
 
@@ -91,7 +95,7 @@ user's single approval, then creates the issues and fills `### Tickets`.
 
 ## Final
 
-Set the report's `## Next` to `/conclave:implement <issue reference>`, the first ready issue.
+Set the report's `## Next` to `/conclave:implement <epic reference>`.
 
 Final message: the report path, the epic reference, the number of issues, the next command.
 
