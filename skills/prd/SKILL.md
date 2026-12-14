@@ -46,7 +46,9 @@ records that constrain the area; `file:line`. Otherwise no agent runs.
 
 ## Questions
 
-One `AskUserQuestion` batch, at most 4 questions:
+One question batch, with no count limit: as many consecutive `AskUserQuestion` calls as it needs
+(the tool takes at most 4 questions per call). Ask only what changes the PRD or settles a security
+issue, each with a recommended default:
 - the proposed modules, and which of them are deep modules;
 - which modules get tests;
 - anything in the report's Open questions that blocks a requirement;

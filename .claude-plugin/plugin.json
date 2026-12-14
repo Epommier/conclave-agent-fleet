@@ -1,6 +1,6 @@
 {
   "name": "conclave",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Plan-first orchestration for Claude Code: role agents, the orchestration guidance, and the brainstorm, prd, implement, small-change, investigate and writing skills.",
   "author": { "name": "Etienne Pommier" },
   "license": "MIT",
