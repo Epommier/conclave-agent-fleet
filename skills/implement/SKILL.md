@@ -146,11 +146,13 @@ explicitly overturn. Continue to Phase 3 without a gate.
 
 ## Phase 3 - Questions
 
-Ask only what the repo, docs, specs, and memory cannot answer AND whose answer changes the
-plan. One batch via `AskUserQuestion`, at most 4 questions, the ones whose answers change
-the plan most, each with a recommended default. Gaps beyond those go into the plan as stated
-assumptions for the user to correct at approval. Otherwise the batch's answers open Phase 4 in the
-same turn. Phase 3 always states its outcome in the output before Phase 4 starts, whatever the
+Ask every question the repo, docs, specs, and memory cannot answer AND whose answer changes the
+plan or settles a security issue, each with a recommended default; ask nothing else. There is no
+count limit: the batch is as many consecutive `AskUserQuestion` calls as it needs (the tool takes
+at most 4 questions per call), the questions that change the plan most first. A gap whose answer
+would change neither the plan nor a security issue goes into the plan as a stated assumption for
+the user to correct at approval. The batch's answers open Phase 4 in the same turn.
+Phase 3 always states its outcome in the output before Phase 4 starts, whatever the
 input: the question batch, or one line reading `Phase 3: no gaps` that says why nothing is left to
 ask. Only a pre-approved issue has no Phase 3.
 

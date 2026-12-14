@@ -83,8 +83,10 @@ researcher brief; the scout allowance is unchanged.
    input is a known, localised change with named files → `## Next` is `/conclave:small-change <change
    description>` and stop.
 4. Synthesize: prior-art table, 2–4 candidate options, first challenge notes. Then one
-   `AskUserQuestion` batch, ≤4 questions, only questions whose answer changes the direction,
-   each with a recommended default grounded in the evidence. End the turn.
+   question batch, with no count limit (as many consecutive `AskUserQuestion` calls as it needs;
+   the tool takes at most 4 questions per call), only questions whose answer changes the
+   direction or settles a security issue, each with a recommended default grounded in the
+   evidence. End the turn.
 
 ## Later rounds - Narrow
 
