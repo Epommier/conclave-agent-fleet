@@ -1,13 +1,13 @@
 ---
 name: brainstorm
-description: Refine a functional, product or technical idea through research-and-question rounds, as many as the idea needs - prior art on the web, GitHub, library docs and the KB vault, plus the current repo when relevant - into a report with options, a challenge section and a Build/Adopt/Don't recommendation, optionally extended to a PRD that /conclave:implement consumes. Use only when the user invokes /conclave:brainstorm.
+description: Refine a functional, product or technical idea through research-and-question rounds, as many as the idea needs - prior art on the web, GitHub, library docs and the KB vault, plus the current repo when relevant - into a report with options, a challenge section and a Build/Adopt/Don't recommendation, that /conclave:prd can extend to a PRD. Use only when the user invokes /conclave:brainstorm.
 disable-model-invocation: true
-argument-hint: <idea text | vault note path | ~/.claude/plans/brainstorm-<slug>.md>
+argument-hint: <idea text | vault note path>
 ---
 
 # brainstorm
 
-Idea in; refined, challenged, evidence-backed report out; PRD on request. The repository is
+Idea in; refined, challenged, evidence-backed report out. The repository is
 never touched.
 
 **Step 0:** read `${CLAUDE_PLUGIN_ROOT}/guidance/CLAUDE-ORCHESTRATION.md` in full; it is not in context by default.
@@ -19,8 +19,8 @@ Repo state: !`git rev-parse --show-toplevel 2>/dev/null; git log --oneline -5 2>
 
 Expand the argument once, yourself:
 - Empty → ask for the idea and end the turn.
-- An existing file matching `~/.claude/plans/brainstorm-*.md` → the `Read` tool → **PRD mode**
-  (see below). No other local path is ever read as the input.
+- An existing file matching `~/.claude/plans/brainstorm-*.md` → it is a finished report: tell the user
+  to run `/conclave:prd <that path>` and end the turn. No local path is ever read as the input.
 - Otherwise ends in `.md` → `mcp__obsidian-knowledge__read_note` with the argument as the vault
   path. Found → the note is the idea. Not found → literal text.
 - Otherwise → the literal text.
@@ -153,47 +153,14 @@ Build | Adopt | Don't, with rationale. Chosen option.
 Unresolved after the rounds.
 
 ## Next
-/conclave:brainstorm <this path>  (extend to PRD)  |  /conclave:implement <this path>  |  /conclave:investigate <input>  |  none (not a code change)  |  /deep-research <question>  (escalation fallback)
+/conclave:prd <this path>  (extend to PRD)  |  /conclave:implement <this path>  |  /conclave:investigate <input>  |  none (not a code change)  |  /deep-research <question>  (escalation fallback)
 ```
 
 Final message: report path, the recommendation in one sentence, the next command.
 
 ## Offers
 
-One `AskUserQuestion` batch with two questions: "Extend to PRD now?" (yes | no) and "Save a copy
-to the vault under Knowledge/brainstorms/<slug>.md?" (yes | no). End the turn. On the answers:
-- PRD yes → PRD mode below, in the next turn.
-- Vault yes → `write_note` to `Knowledge/brainstorms/<slug>.md` with frontmatter `type: brainstorm`,
-  `date`, `status: report | prd`, `tags: [brainstorm]`, then the report body. Overwrites an
-  earlier copy of the same slug. Never any other vault path.
-
-## PRD mode
-
-Input is an existing brainstorm report. No new web research.
-1. If the report's `Repo` line names a root: one `scout` brief mapping the modules the chosen
-   option would build or modify, their interfaces, existing test patterns.
-2. One `AskUserQuestion` batch (≤4): proposed modules and deep modules, which get tests, slice
-   order, anything in the report's Open questions that blocks a requirement. End the turn.
-3. Append to the same file, then set `## Next` to `/conclave:implement <this path>`:
-
-```markdown
-## PRD
-### Problem statement
-From the user's perspective.
-### Solution
-From the user's perspective.
-### User stories
-Numbered, extensive: As a <actor>, I want <feature>, so that <benefit>.
-### Implementation decisions
-Modules built or modified and their interfaces, architecture, schema and API contracts,
-technical clarifications. No file paths, no code.
-### Testing decisions
-What makes a good test here (external behavior only), which modules get tests, prior art for
-such tests in the repo.
-### Out of scope
-### Proposed slices
-Ordered. Each: outcome, scope, acceptance. /conclave:implement plan vocabulary.
-### Further notes
-```
-
-4. Final message: path and `/conclave:implement <path>`. Then the vault offer again (status `prd`).
+One `AskUserQuestion`: "Save a copy to the vault under Knowledge/brainstorms/<slug>.md?" (yes | no).
+End the turn. On yes → `write_note` to `Knowledge/brainstorms/<slug>.md` with frontmatter
+`type: brainstorm`, `date`, `status: report`, `tags: [brainstorm]`, then the report body. Overwrites
+an earlier copy of the same slug. Never any other vault path.
