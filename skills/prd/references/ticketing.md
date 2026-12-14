@@ -1,7 +1,5 @@
 # Ticketing
 
-Adapted from the `to-tickets` skill in Matt Pocock's skills repository (github.com/mattpocock/skills, MIT).
-
 Tracker-neutral rules for turning a PRD into one epic of issues. Tracker commands live only in
 `${CLAUDE_PLUGIN_ROOT}/guidance/trackers/`; this file names operations, never commands.
 
