@@ -58,10 +58,14 @@ first if the plan was never approved (a pre-approved issue's plan records `Appro
 via <report path> <issue reference>` under `## Status`; on resume, pre-approval is checked again
 from the record and never taken from the plan file); issue reference → the issue path below (a
 GitHub issue URL included); other URL → fetch it (`gh` for GitHub); otherwise literal text. A file
-or text that is already a plan (the user's own, a Claude plan-mode plan, an investigate report) is
-the task, not a plan to resume: its author's decisions stand, Phases 2 and 3 cover only what it
-leaves open, and Phase 4 converts its steps to the step format and lists every departure from it
-under Assumptions.
+or text that is already a plan (the user's own, a Claude plan-mode plan, an investigate report, a
+`/conclave:small-change` hand-off) is the task, not a plan to resume, and Phase 4 converts its
+steps to the step format and lists every departure from it under Assumptions. Its decisions stand
+only when the user wrote the plan or approved it (a plan-mode plan the user accepted, a plan the
+user says is approved); Phases 2 and 3 then cover only what it leaves open. In a plan an agent
+wrote and the user never approved, every decision is a proposal: Phases 2 and 3 run in full, and
+a choice the plan made in the user's place is a Phase 3 question. When main cannot tell which
+case applies, the plan is not approved.
 
 The first token is an issue reference when it is a GitHub issue URL, `#N` or a bare number
 (GitHub), or an id of the form the Beads tracker prints (letters, digits, dots and dashes, e.g.
@@ -145,8 +149,10 @@ explicitly overturn. Continue to Phase 3 without a gate.
 Ask only what the repo, docs, specs, and memory cannot answer AND whose answer changes the
 plan. One batch via `AskUserQuestion`, at most 4 questions, the ones whose answers change
 the plan most, each with a recommended default. Gaps beyond those go into the plan as stated
-assumptions for the user to correct at approval. No gaps → say so and continue. Otherwise the
-batch's answers open Phase 4 in the same turn.
+assumptions for the user to correct at approval. Otherwise the batch's answers open Phase 4 in the
+same turn. Phase 3 always states its outcome in the output before Phase 4 starts, whatever the
+input: the question batch, or one line reading `Phase 3: no gaps` that says why nothing is left to
+ask. Only a pre-approved issue has no Phase 3.
 
 ## Phase 4 - Plan
 
